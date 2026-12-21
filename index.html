@@ -4,12 +4,14 @@
 <meta charset="utf-8">
 <title>Family Crossword</title>
 <meta name="claude:search" content="A real-time multiplayer crossword for families and friends. Load a standard .puz or .ipuz puzzle file, share a five-letter room code, and everyone fills in the same grid together with colored cursors and letters. Similar to the LA Times or NYT shared crossword mode, with no four-player cap.">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Playfair+Display:wght@800&display=swap">
 <style>
-:root{--bg:#faf8f4;--fg:#1d1b18;--mute:#6b665e;--card:#fff;--line:#bdb7ab;--ink:#26231f;--word:#dbe8ff;--sel:#ffe27a;--bad:#ffc9c9;--btn:#26231f;--btnfg:#fff;
+:root{--bg:#fff;--fg:#121212;--mute:#6e6e6e;--card:#fff;--line:#a9a9a9;--ink:#121212;--word:#a7d8ff;--sel:#ffda00;--bad:#ffc9c9;--btn:#121212;--btnfg:#fff;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171614;--fg:#f2efe9;--mute:#a39e94;--card:#24221f;--line:#4a463f;--ink:#0b0a09;--word:#27395c;--sel:#8a6d12;--bad:#6b2a2a;--btn:#f2efe9;--btnfg:#171614}}
-:root[data-theme="dark"]{--bg:#171614;--fg:#f2efe9;--mute:#a39e94;--card:#24221f;--line:#4a463f;--ink:#0b0a09;--word:#27395c;--sel:#8a6d12;--bad:#6b2a2a;--btn:#f2efe9;--btnfg:#171614}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121212;--fg:#f4f4f4;--mute:#a0a0a0;--card:#1c1c1c;--line:#565656;--ink:#000;--word:#1f4a6e;--sel:#8c7400;--bad:#6b2a2a;--btn:#f4f4f4;--btnfg:#121212}}
+:root[data-theme="dark"]{--bg:#121212;--fg:#f4f4f4;--mute:#a0a0a0;--card:#1c1c1c;--line:#565656;--ink:#000;--word:#1f4a6e;--sel:#8c7400;--bad:#6b2a2a;--btn:#f4f4f4;--btnfg:#121212}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -50,6 +52,46 @@ select,input[type=date]{font:inherit;padding:10px;border-radius:8px;border:1px s
 #menu button{background:none;color:var(--fg);text-align:left;font-weight:500;padding:9px 10px}#menu label{padding:9px 10px;font-size:15px}
 .alt.on{background:var(--btn);color:var(--btnfg)}
 .cl .cur{background:var(--word);font-weight:600;border-radius:4px}.cl .done{color:var(--mute);text-decoration:line-through}
+h1{text-align:center;letter-spacing:-.01em}
+.card{border:0;box-shadow:0 1px 4px #0000001a;border-radius:16px}
+#game .alt{background:var(--card);border-radius:99px;padding:7px 12px;font-size:14px}#game .alt.on{background:var(--btn);color:var(--btnfg)}
+#clue{background:var(--word);border:0}#clueText{font-weight:600;cursor:pointer}
+#grid{border-radius:4px;box-shadow:0 2px 10px #0000001f}
+.sys{color:var(--mute);font-style:italic}
+#game.paused #timer::after{content:" · paused"}
+#lv h3{margin:14px 0 6px}.lr{background:var(--card);border-radius:10px;padding:8px 10px;margin:6px 0;cursor:pointer;scroll-margin:80px 0 260px}.lr.cur{background:var(--word)}
+.bx{display:flex;flex-wrap:wrap;margin-top:6px}.bx span{width:26px;height:30px;border:1px solid var(--line);background:var(--card);display:flex;align-items:center;justify-content:center;font-weight:600}.bx span.sel{background:var(--sel)}
+#dock{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));z-index:4}
+#keys>div{display:flex;justify-content:center;gap:5px;margin-top:6px}
+#keys button{flex:1;max-width:58px;height:44px;padding:0;background:var(--card);color:var(--fg);box-shadow:0 1px 2px #0004;touch-action:manipulation}
+.touch main{padding-bottom:260px}.touch .fab{bottom:246px}.touch #chat{bottom:302px}
+.touch #grid{max-width:min(560px,max(290px,calc(100dvh - 330px)))}
+@media (min-width:900px){main{max-width:1060px}#home{max-width:600px;margin:auto}
+#game{display:grid;grid-template-columns:minmax(0,580px) minmax(0,1fr);column-gap:22px;align-content:start;align-items:start}#game>*{grid-column:1}
+#game>details{grid-column:2;grid-row:1/span 9;position:sticky;top:10px;max-height:85vh;overflow:auto;margin:0}
+#game.list{grid-template-columns:minmax(0,1fr)}#game.list>details{display:none}}
+body{font-family:"Libre Franklin",system-ui,sans-serif}
+h1{font-family:"Playfair Display",Georgia,serif;font-weight:800;font-size:28px;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--line)}
+.card{box-shadow:none;border:1px solid color-mix(in srgb,var(--line) 55%,transparent);border-radius:8px;padding:18px}
+button,.btn{border-radius:99px;padding:10px 20px}
+input[type=text],select,input[type=date]{border-radius:6px}
+#game .alt{background:none;border:0;border-radius:6px;padding:8px 9px;font-weight:600}
+#game .alt:hover,#game .alt:active{background:color-mix(in srgb,var(--fg) 9%,transparent)}
+#game .alt.on{background:var(--btn);color:var(--btnfg)}
+#game>.row:first-child{border-bottom:1px solid color-mix(in srgb,var(--line) 55%,transparent);padding-bottom:6px}
+#clue{background:color-mix(in srgb,var(--word) 55%,var(--bg));border-radius:6px}
+#grid{border:2px solid var(--ink);border-radius:0;box-shadow:none}
+.cell{border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}.cell.blk{border-color:var(--ink)}
+.cell i{color:var(--fg)}
+.chip{border:0;background:color-mix(in srgb,var(--fg) 6%,transparent)}
+.cl h3,#lv h3{text-transform:uppercase;font-size:12px;letter-spacing:.08em;border-bottom:1px solid var(--line);padding-bottom:6px}
+.cl div{padding:6px 8px;border-radius:4px}.cl .cur{background:var(--word)}
+.lr{border-radius:6px;background:none}.lr.cur{background:color-mix(in srgb,var(--word) 55%,var(--bg))}
+#dock{background:color-mix(in srgb,var(--fg) 9%,var(--bg))}
+#keys button{border-radius:5px;height:48px;font-size:19px;font-weight:500;box-shadow:0 1px 0 #0005}
+#keys button:active{background:var(--word)}
+.touch main{padding-bottom:275px}.touch .fab{bottom:260px}.touch #chat{bottom:316px}
+.touch #grid{max-width:min(560px,max(280px,calc(100dvh - 345px)))}
 </style>
 </head>
 <body>
@@ -89,7 +131,7 @@ select,input[type=date]{font:inherit;padding:10px;border-radius:8px;border:1px s
 <section id="game" hidden>
   <div class="row" style="justify-content:space-between">
     <div><b id="title"></b><div class="mute">Code <b id="code"></b> · <span id="timer"></span></div></div>
-    <div class="row"><button class="alt" id="copy">Share</button><button class="alt" id="pencil" aria-label="Pencil mode">✏️</button><button class="alt" id="tools">Tools ▾</button>
+    <div class="row"><button class="alt" id="copy">Share</button><button class="alt" id="pause" aria-label="Pause timer">⏸</button><button class="alt" id="view">List</button><button class="alt" id="pencil" aria-label="Pencil mode">✏️</button><button class="alt" id="tools">Tools ▾</button>
       <div id="menu" hidden>
         <button data-a="cl">Check letter</button><button data-a="cw">Check word</button><button data-a="cp">Check puzzle</button>
         <button data-a="rl">Reveal letter</button><button data-a="rw">Reveal word</button><button data-a="rp">Reveal puzzle</button>
@@ -100,6 +142,8 @@ select,input[type=date]{font:inherit;padding:10px;border-radius:8px;border:1px s
   <div id="clue"><button class="alt" id="prev">‹</button><span id="clueText"></span><button class="alt" id="next">›</button></div>
   <div id="win" hidden>Solved! Nice work, everyone.</div>
   <div id="grid"></div>
+  <div id="lv" hidden></div>
+  <div id="dock" hidden><div id="keys"></div></div>
   <p id="gmsg" class="mute"></p>
   <button class="fab" id="chatb" aria-label="Chat">💬<u id="dot" hidden></u></button>
   <div id="chat" hidden><div id="msgs"></div><form id="cf"><input type="text" id="ci" maxlength="200" placeholder="Message…" autocomplete="off"><button>Send</button></form></div>
@@ -231,7 +275,7 @@ async function join(c){
   code=c;location.hash=c;msg("Looking for game "+c+"…");
   await ready;if(!db){msg("");return}
   const t=setTimeout(()=>{if(!puz)msg("Couldn’t find game "+c+". Check the code?")},10000);
-  db.doc("games/"+c).onSnapshot(s=>{if(s.exists&&!puz){clearTimeout(t);puz=s.data();start()}},()=>msg("Couldn’t load that game."));
+  db.doc("games/"+c).onSnapshot(s=>{if(s.exists&&!puz){clearTimeout(t);puz=s.data();start()}else if(s.exists){const d=s.data();puz.paused=d.paused||0;puz.off=d.off||0;showPause()}},()=>msg("Couldn’t load that game."));
 }
 
 /* ---------- game ---------- */
@@ -247,7 +291,9 @@ function fixDir(){
 function start(){
   if(started)return;started=true;msg("");
   $("#home").hidden=true;$("#game").hidden=false;
-  $("#title").textContent=puz.title;rem();$("#code").textContent=code;
+  $("#title").textContent=puz.title;rem();
+  try{if(!sessionStorage.getItem("j"+code)){sessionStorage.setItem("j"+code,"1");
+    db.doc(`games/${code}/chat/${Date.now()}_${myId}`).set({sys:1,n:"",k:myColor,t:Date.now(),text:$("#name").value.trim()+" joined"}).catch(()=>{})}}catch(e){}$("#code").textContent=code;
   hasSol=puz.g.some(r=>/[A-Z]/.test(r));
   puz.A.forEach(x=>mA[x.n]=x.t);puz.D.forEach(x=>mD[x.n]=x.t);
   let n=0;
@@ -276,13 +322,13 @@ function start(){
   });
   if(room)room.join(code).then(x=>{nr=x;x.onPeers(ch=>{peers=ch.peers.filter(p=>!p.isMe);render()});setPresence()}).catch(()=>{});
   render();
-  const tick=()=>{if(!done&&puz.made){const t=Math.floor((Date.now()-puz.made)/1000);$("#timer").textContent=Math.floor(t/60)+":"+String(t%60).padStart(2,"0")}};
-  tick();setInterval(tick,1000);
+  const tick=()=>{if(!done&&puz.made){const t=Math.floor(((puz.paused||Date.now())-puz.made-(puz.off||0))/1000);$("#timer").textContent=Math.floor(t/60)+":"+String(t%60).padStart(2,"0")}};
+  tick();setInterval(tick,1000);buildList();showPause();setView(!!ls("xw-view"));
   let seen=-1,cnt=0;
   db.collection(`games/${code}/chat`).onSnapshot(q=>{
     const a=q.docs.map(d=>d.data()).sort((x,y)=>x.t-y.t).slice(-60),m=$("#msgs");m.textContent="";
-    a.forEach(x=>{const d=document.createElement("div"),b=document.createElement("b");b.style.color=PAL[(+x.k||0)%8];b.textContent=x.n+": ";d.append(b,document.createTextNode(x.text));m.append(d)});
-    m.scrollTop=m.scrollHeight;cnt=a.length;if(seen<0)seen=cnt;
+    a.forEach(x=>{const d=document.createElement("div"),b=document.createElement("b");b.style.color=PAL[(+x.k||0)%8];b.textContent=x.sys?"👋 ":x.n+": ";if(x.sys)d.className="sys";d.append(b,document.createTextNode(x.text));m.append(d)});
+    m.scrollTop=m.scrollHeight;cnt=q.docs.length;if(seen<0)seen=cnt;
     if(!$("#chat").hidden)seen=cnt;$("#dot").hidden=cnt<=seen;
   });
   $("#chatb").onclick=()=>{const c=$("#chat");c.hidden=!c.hidden;seen=cnt;$("#dot").hidden=true;if(!c.hidden)$("#ci").focus()};
@@ -292,7 +338,7 @@ function start(){
 function setPresence(){if(nr&&puz)nr.presence({n:$("#name").value||"Player",k:myColor,r:sel.r,c:sel.c}).catch(()=>{})}
 function pick(r,c){
   if(sel.r===r&&sel.c===c)dir=dir==="A"?"D":"A";else{sel={r,c};fixDir()}
-  after();$("#kb").focus();
+  after();focusKb();
 }
 function after(){render();setPresence()}
 function render(){
@@ -317,6 +363,7 @@ function render(){
     clEl[k].classList.toggle("cur",d===dir&&m===n);
     clEl[k].classList.toggle("done",word(p[0],p[1],d).every(x=>!empty(x[0],x[1])));
   }
+  drawList(n);
   const ch=$("#chips");ch.textContent="";
   const chip=(name,k,me)=>{
     const d=document.createElement("div");d.className="chip";
@@ -329,6 +376,7 @@ function render(){
   peers.forEach(p=>{const q=p.presence||{};chip(String(q.n||"Player").slice(0,14),+q.k||0,false)});
 }
 function put(v,p){
+  if(puz.paused)togglePause();
   const k=sel.r+","+sel.c;cells.set(k,{v,by:myColor,p:p?1:0});wrong.delete(k);
   db.doc(`games/${code}/cells/${sel.r}_${sel.c}`).set({r:sel.r,c:sel.c,v,by:myColor,p:p?1:0}).catch(()=>{$("#gmsg").textContent="Couldn’t save that letter. Check your connection."});
 }
@@ -486,6 +534,50 @@ $("#fetch").onclick=async()=>{
   }catch(e){msg(e.message||"Couldn’t load that puzzle.")}
   b.disabled=false;
 };
+
+/* ---------- pause, list view, on-screen keyboard ---------- */
+const TOUCH=matchMedia("(pointer:coarse)").matches,lvB={};let lastCur="";
+function focusKb(){if(!TOUCH)$("#kb").focus({preventScroll:true})}
+function showPause(){$("#game").classList.toggle("paused",!!puz.paused);$("#pause").textContent=puz.paused?"▶":"⏸"}
+function togglePause(){
+  const p=puz.paused?{paused:0,off:(puz.off||0)+Date.now()-puz.paused}:{paused:Date.now(),off:puz.off||0};
+  Object.assign(puz,p);db.doc("games/"+code).set({...puz}).catch(()=>{});showPause();
+}
+$("#pause").onclick=togglePause;
+function buildList(){
+  [["A","Across",puz.A],["D","Down",puz.D]].forEach(([d,name,arr])=>{
+    const h=document.createElement("h3");h.textContent=name;$("#lv").append(h);
+    arr.forEach(x=>{
+      const p=rev.get(x.n),w=word(p[0],p[1],d),row=document.createElement("div"),t=document.createElement("div"),bx=document.createElement("div");
+      row.className="lr";bx.className="bx";t.textContent=x.n+". "+x.t;
+      const go=(r,c)=>{sel={r,c};dir=d;after();focusKb()};
+      const spans=w.map(([r,c])=>{const b=document.createElement("span");b.onclick=e=>{e.stopPropagation();go(r,c)};bx.append(b);return[b,r,c]});
+      row.onclick=()=>{const q=w.find(v=>empty(v[0],v[1]))||w[0];go(q[0],q[1])};
+      row.append(t,bx);$("#lv").append(row);lvB[d+x.n]={row,spans};
+    });
+  });
+}
+function drawList(n){
+  if($("#lv").hidden)return;
+  for(const k in lvB){const o=lvB[k],cur=k===dir+n;o.row.classList.toggle("cur",cur);
+    o.spans.forEach(([b,r,c])=>{const l=els[r*puz.w+c].lastChild;b.textContent=l.textContent;b.style.cssText=l.style.cssText;b.className=cur&&r===sel.r&&c===sel.c?"sel":""})}
+  if(lastCur!==dir+n){lastCur=dir+n;if(lvB[lastCur])lvB[lastCur].row.scrollIntoView({block:"nearest",behavior:"smooth"})}
+}
+function setView(v){
+  $("#lv").hidden=!v;$("#grid").hidden=v;$("#game").classList.toggle("list",v);$("#view").textContent=v?"Grid":"List";
+  ls("xw-view",v?"1":"");lastCur="";render();if(!v)dispatchEvent(new Event("resize"));
+}
+$("#view").onclick=()=>setView($("#lv").hidden);
+$("#clueText").onclick=()=>{dir=dir==="A"?"D":"A";fixDir();after()};
+if(matchMedia("(min-width:900px)").matches)$("details").open=true;
+if(TOUCH){
+  document.body.classList.add("touch");$("#dock").hidden=false;$("#dock").prepend($("#clue"));
+  ["QWERTYUIOP","ASDFGHJKL","ZXCVBNM⌫"].forEach(keys=>{
+    const row=document.createElement("div");
+    for(const ch of keys){const b=document.createElement("button");b.type="button";b.textContent=ch;b.onclick=()=>{if(started)ch==="⌫"?back():typeL(ch)};row.append(b)}
+    $("#keys").append(row);
+  });
+}
 </script>
 </body>
 </html>
