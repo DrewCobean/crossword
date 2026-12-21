@@ -55,7 +55,7 @@ select,input[type=date]{font:inherit;padding:10px;border-radius:8px;border:1px s
 h1{text-align:center;letter-spacing:-.01em}
 .card{border:0;box-shadow:0 1px 4px #0000001a;border-radius:16px}
 #game .alt{background:var(--card);border-radius:99px;padding:7px 12px;font-size:14px}#game .alt.on{background:var(--btn);color:var(--btnfg)}
-#clue{background:var(--word);border:0}#clueText{font-weight:600;cursor:pointer}
+#clue{background:var(--word);border:0}#clueText{font-weight:600}
 #grid{border-radius:4px;box-shadow:0 2px 10px #0000001f}
 .sys{color:var(--mute);font-style:italic}
 #game.paused #timer::after{content:" · paused"}
@@ -108,6 +108,11 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
 .touch #keys>div{margin-top:5px;gap:4px}.touch #keys button{height:46px}
 .touch #chatb{position:relative;inset:auto;width:auto;height:auto;padding:4px 8px;background:none;box-shadow:none;border-radius:6px}
 .touch #chat{top:calc(52px + env(safe-area-inset-top,0px));bottom:auto;right:8px}
+#game #clue .alt{font-size:34px;line-height:1;min-width:52px;min-height:48px;padding:0;align-self:stretch;flex:none}
+.big #clueText{font-size:21px;line-height:1.25}.big .cl{font-size:18px}.big .lr{font-size:20px}.big #msgs,.big #ci{font-size:18px}.big .chip{font-size:16px}
+.big .cell i{font-size:calc(var(--cs,30px)*.33)}.big .bx span{width:32px;height:36px}
+.big.touch #grid{width:min(100%,calc(100dvh - 315px))}.big.touch #lv{max-height:calc(100dvh - 330px)}
+#win{position:fixed;left:12px;right:12px;top:70px;max-width:420px;margin:auto;z-index:8;background:var(--card);border:2px solid var(--fg);box-shadow:0 8px 30px #0006;padding:14px;border-radius:12px}
 </style>
 </head>
 <body>
@@ -152,11 +157,12 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
         <button data-a="cl">Check letter</button><button data-a="cw">Check word</button><button data-a="cp">Check puzzle</button>
         <button data-a="rl">Reveal letter</button><button data-a="rw">Reveal word</button><button data-a="rp">Reveal puzzle</button>
         <label><input type="checkbox" id="auto"> Autocheck</label>
+        <label><input type="checkbox" id="big"> Bigger text</label>
       </div></div>
   </div>
   <div class="chips" id="chips"></div>
   <div id="clue"><button class="alt" id="prev">‹</button><span id="clueText"></span><button class="alt" id="next">›</button></div>
-  <div id="win" hidden>Solved! Nice work, everyone.</div>
+  <div id="win" hidden><p id="wt"></p><button id="ws">Share result</button> <button class="alt" id="wx">Close</button></div>
   <div id="grid"></div>
   <div id="lv" hidden></div>
   <div id="dock" hidden><div id="keys"></div></div>
@@ -170,7 +176,7 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
 
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import{getFirestore,doc,collection,setDoc,onSnapshot}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{getFirestore,doc,collection,setDoc,onSnapshot,getDocFromServer}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const $=s=>document.querySelector(s);
 const PAL=["#e5484d","#3b82f6","#16a34a","#d97706","#9333ea","#0891b2","#db2777","#65a30d"];
 const clEl={};let pen=0,auto=ls("xw-auto")==="1",profiles=[],done=false,autoDone=false,want=location.hash.slice(1).toUpperCase(),db=null,room=null,nr=null,code="",puz=null,cells=new Map(),sel={r:0,c:0},dir="A",peers=[],myColor=0,els=[],nums=new Map(),rev=new Map(),mA={},mD={},hasSol=false,wrong=new Set(),started=false;
@@ -291,7 +297,7 @@ async function join(c){
   code=c;location.hash=c;msg("Looking for game "+c+"…");
   await ready;if(!db){msg("");return}
   const t=setTimeout(()=>{if(!puz)msg("Couldn’t find game "+c+". Check the code?")},10000);
-  db.doc("games/"+c).onSnapshot(s=>{if(s.exists&&!puz){clearTimeout(t);puz=s.data();start()}else if(s.exists){const d=s.data();puz.paused=d.paused||0;puz.off=d.off||0;showPause()}},()=>msg("Couldn’t load that game."));
+  db.doc("games/"+c).onSnapshot(s=>{if(s.exists&&!puz){clearTimeout(t);puz=s.data();start()}else if(s.exists){const d=s.data();Object.assign(puz,{paused:d.paused||0,off:d.off||0,seen:d.seen,time:d.time||puz.time,auto:d.auto||puz.auto});showPause();if(started)shared()}},()=>msg("Couldn’t load that game."));
 }
 
 /* ---------- game ---------- */
@@ -338,8 +344,9 @@ function start(){
   });
   if(room)room.join(code).then(x=>{nr=x;x.onPeers(ch=>{peers=ch.peers.filter(p=>!p.isMe);render()});setPresence()}).catch(()=>{});
   render();
-  const tick=()=>{if(!done&&puz.made){const t=Math.floor(((puz.paused||Date.now())-puz.made-(puz.off||0))/1000);$("#timer").textContent=Math.floor(t/60)+":"+String(t%60).padStart(2,"0")}};
+  const tick=()=>{if(puz.made)$("#timer").textContent=fmt(puz.time||elapsed())};
   tick();setInterval(tick,1000);buildList();showPause();setView(!!ls("xw-view"));
+  shared();beat();setInterval(beat,15000);document.addEventListener("visibilitychange",beat);
   let seen=-1,cnt=0;
   db.collection(`games/${code}/chat`).onSnapshot(q=>{
     const a=q.docs.map(d=>d.data()).sort((x,y)=>x.t-y.t).slice(-60),m=$("#msgs");m.textContent="";
@@ -365,7 +372,7 @@ function render(){
   for(let r=0;r<puz.h;r++)for(let c=0;c<puz.w;c++){
     if(bl(r,c))continue;
     const k=r+","+c,e=els[r*puz.w+c],v=cells.get(k),L=e.lastChild;
-    const bd=wrong.has(k)||(auto&&hasSol&&v&&v.v&&puz.g[r][c]!==v.v);
+    const bd=wrong.has(k)||((auto||puz.auto)&&hasSol&&v&&v.v&&puz.g[r][c]!==v.v);
     L.textContent=v?v.v:"";L.style.color=bd?"#e11d48":(v&&v.v?PAL[(+v.by||0)%8]:"");
     L.style.opacity=v&&v.p?.55:1;L.style.fontStyle=v&&v.p?"italic":"";
     const isSel=sel.r===r&&sel.c===c;
@@ -426,14 +433,47 @@ function arrow(dr,dc){
   while(r>=0&&c>=0&&r<puz.h&&c<puz.w&&bl(r,c)){r+=dr;c+=dc}
   if(r>=0&&c>=0&&r<puz.h&&c<puz.w){sel={r,c};after()}
 }
+let cheered=false,warned=false;
+const elapsed=()=>(puz.paused||Date.now())-puz.made-(puz.off||0);
+const fmt=ms=>{const t=Math.max(0,Math.floor(ms/1000));return Math.floor(t/60)+":"+String(t%60).padStart(2,"0")};
+const patch=p=>setDoc(doc(fs,"games/"+code),p,{merge:true}).catch(()=>{});
 function solved(){
-  if(!hasSol)return;let ok=true;
-  for(let r=0;r<puz.h&&ok;r++)for(let c=0;c<puz.w;c++){
+  if(!hasSol)return;let full=true,ok=true;
+  for(let r=0;r<puz.h;r++)for(let c=0;c<puz.w;c++){
     if(bl(r,c))continue;const v=cells.get(r+","+c);
-    if(!v||v.v!==puz.g[r][c]){ok=false;break}
+    if(!v||!v.v){full=false;ok=false}else if(v.v!==puz.g[r][c])ok=false;
   }
-  $("#win").hidden=!ok;done=ok;
+  done=ok;
+  if(ok){
+    if(!puz.time){puz.time=elapsed();patch({time:puz.time})}
+    if(!cheered){cheered=true;showWin(true)}
+  }else if(full&&!puz.auto){puz.auto=true;patch({auto:true});shared()}
 }
+function showWin(won){
+  $("#wt").textContent=won?"🎉 Solved in "+fmt(puz.time)+"! Nice work, everyone.":"Almost there, something’s off. Autocheck is now on for everyone.";
+  $("#ws").hidden=!won;$("#win").hidden=false;
+}
+function shared(){
+  const a=$("#auto");a.checked=auto||!!puz.auto;a.disabled=!!puz.auto;
+  if(puz.auto&&!warned&&!puz.time){warned=true;showWin(false)}
+  render();
+}
+/* time when nobody has the game open doesn't count */
+async function beat(){
+  if(document.visibilityState!=="visible")return;
+  try{
+    const d=(await getDocFromServer(doc(fs,"games/"+code))).data(),now=Date.now(),p={seen:now};
+    if(d.seen&&now-d.seen>60000&&!d.paused&&!d.time)p.off=(d.off||0)+now-d.seen;
+    Object.assign(puz,p);await patch(p);
+  }catch(e){}
+}
+$("#wx").onclick=()=>{$("#win").hidden=true};
+$("#ws").onclick=async()=>{
+  const names=[...new Set([...cells.values()].map(v=>(profiles.find(p=>p.k===v.by)||{}).n).filter(Boolean))];
+  const text="🧩 We solved "+puz.title+" in "+fmt(puz.time)+"!"+(names.length?" Solvers: "+names.join(", "):"");
+  try{if(navigator.share){await navigator.share({text});return}await navigator.clipboard.writeText(text);$("#ws").textContent="Copied!"}
+  catch(e){$("#wt").textContent=text}
+};
 document.addEventListener("keydown",e=>{
   if(!started||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.target.tagName==="INPUT"&&e.target.id!=="kb")return;
@@ -557,7 +597,7 @@ function focusKb(){if(!TOUCH)$("#kb").focus({preventScroll:true})}
 function showPause(){$("#game").classList.toggle("paused",!!puz.paused);$("#pause").textContent=puz.paused?"▶":"⏸"}
 function togglePause(){
   const p=puz.paused?{paused:0,off:(puz.off||0)+Date.now()-puz.paused}:{paused:Date.now(),off:puz.off||0};
-  Object.assign(puz,p);db.doc("games/"+code).set({...puz}).catch(()=>{});showPause();
+  Object.assign(puz,p);patch(p);showPause();
 }
 $("#pause").onclick=togglePause;
 function buildList(){
@@ -584,7 +624,6 @@ function setView(v){
   ls("xw-view",v?"1":"");lastCur="";render();if(!v)dispatchEvent(new Event("resize"));
 }
 $("#view").onclick=()=>setView($("#lv").hidden);
-$("#clueText").onclick=()=>{dir=dir==="A"?"D":"A";fixDir();after()};
 if(matchMedia("(min-width:900px)").matches)$("details").open=true;
 if(TOUCH){
   document.body.classList.add("touch");
@@ -595,6 +634,9 @@ if(TOUCH){
     $("#keys").append(row);
   });
 }
+function setBig(v){document.body.classList.toggle("big",v);$("#big").checked=v;ls("xw-big",v?"1":"");dispatchEvent(new Event("resize"))}
+$("#big").onchange=e=>setBig(e.target.checked);
+setBig(!!ls("xw-big"));
 </script>
 </body>
 </html>
