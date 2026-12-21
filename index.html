@@ -115,6 +115,10 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
 .big .cl{font-size:18px}.big .lr>div:first-child{font-size:21px}
 .touch #game #clue .alt{min-width:44px}
 .touch #keys button{height:42px}.touch #grid{width:min(100%,calc(100dvh - 302px))}
+.gr{display:flex;gap:4px;margin:4px 0}.gr button{background:none;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-weight:500}.gr button:first-child{flex:1;text-align:left}
+#fin,#stats{font-size:14px;color:var(--mute)}
+#wrap{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px;color:#fff;cursor:pointer}
+#wrap h2{font:800 46px/1.15 "Playfair Display",Georgia,serif;margin:0 0 14px}#wrap p{font-size:21px;margin:0 0 30px}#wrap small{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom,0px));opacity:.8}#wrap button{background:#fff;color:#111}
 </style>
 </head>
 <body>
@@ -146,15 +150,19 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
       <p><b>Join a game</b></p>
       <div class="row"><input type="text" id="join" maxlength="5" placeholder="Code" size="8" autocapitalize="characters" autocomplete="off"><button id="go">Join</button></div>
     </div>
+    <details id="fin"><summary>Finished puzzles</summary><div id="fl"></div></details>
+    <details id="stats"><summary>Stats</summary><div id="st"></div></details>
+    <button id="wrapb" hidden>🎁 Crosswords Wrapped</button>
   </div>
   <p id="msg" class="mute"></p>
   <p id="warn" class="mute" hidden>Live sync isn’t available. Check your Firebase setup.</p>
 </section>
 
+<div id="wrap" hidden></div>
 <section id="game" hidden>
   <div class="row" style="justify-content:space-between">
     <div><b id="title"></b><div class="mute">Code <b id="code"></b> · <span id="timer"></span></div></div>
-    <div class="row"><button class="alt" id="copy">Share</button><button class="alt" id="pause" aria-label="Pause timer">⏸</button><button class="alt" id="view">List</button><button class="alt" id="tools">Tools ▾</button>
+    <div class="row"><button class="alt" id="homeb" aria-label="Home">⌂</button><button class="alt" id="copy">Share</button><button class="alt" id="pause" aria-label="Pause timer">⏸</button><button class="alt" id="view">List</button><button class="alt" id="tools">Tools ▾</button>
       <div id="menu" hidden>
         <button data-a="cl">Check letter</button><button data-a="cw">Check word</button><button data-a="cp">Check puzzle</button>
         <button data-a="rl">Reveal letter</button><button data-a="rw">Reveal word</button><button data-a="rp">Reveal puzzle</button>
@@ -179,7 +187,7 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
 
 <script type="module">
 import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import{getFirestore,doc,collection,setDoc,onSnapshot,getDocFromServer}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import{getFirestore,doc,collection,setDoc,onSnapshot,getDocFromServer,getDocs,deleteDoc}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const $=s=>document.querySelector(s);
 const PAL=["#e5484d","#3b82f6","#16a34a","#d97706","#9333ea","#0891b2","#db2777","#65a30d"];
 const clEl={};let pen=0,auto=ls("xw-auto")==="1",profiles=[],done=false,autoDone=false,want=location.hash.slice(1).toUpperCase(),db=null,room=null,nr=null,code="",puz=null,cells=new Map(),sel={r:0,c:0},dir="A",peers=[],myColor=0,els=[],nums=new Map(),rev=new Map(),mA={},mD={},hasSol=false,wrong=new Set(),started=false;
@@ -290,8 +298,7 @@ $("#file").onchange=async e=>{
     const isPuz=/\.puz$/i.test(f.name)||new TextDecoder("latin1").decode(buf.slice(2,13))==="ACROSS&DOWN";
     const p=isPuz?parsePuz(buf):parseIpuz(JSON.parse(new TextDecoder().decode(buf)));
     const L="ABCDEFGHJKLMNPQRSTUVWXYZ";let c="";for(let i=0;i<5;i++)c+=L[Math.floor(Math.random()*L.length)];
-    await db.doc("games/"+c).set({...p,made:Date.now()});
-    join(c);
+    await newGame(p);
   }catch(err){msg(err.message||"Couldn’t read that file.")}
   e.target.value="";
 };
@@ -316,7 +323,7 @@ function fixDir(){
 function start(){
   if(started)return;started=true;msg("");
   $("#home").hidden=true;$("#game").hidden=false;
-  $("#title").textContent=puz.title;rem();document.body.classList.add("playing");
+  $("#title").textContent=puz.title;document.body.classList.add("playing");
   try{if(!sessionStorage.getItem("j"+code)){sessionStorage.setItem("j"+code,"1");
     db.doc(`games/${code}/chat/${Date.now()}_${myId}`).set({sys:1,n:"",k:myColor,t:Date.now(),text:$("#name").value.trim()+" joined"}).catch(()=>{})}}catch(e){}$("#code").textContent=code;
   hasSol=puz.g.some(r=>/[A-Z]/.test(r));
@@ -342,7 +349,7 @@ function start(){
   gr.onclick=e=>{const t=e.target.closest(".cell");if(!t||t.classList.contains("blk"))return;pick(+t.dataset.r,+t.dataset.c)};
   const fit=()=>gr.style.setProperty("--cs",gr.clientWidth/puz.w+"px");fit();addEventListener("resize",fit);
   db.collection(`games/${code}/cells`).onSnapshot(s=>{
-    const m=new Map();s.docs.forEach(d=>{const x=d.data();m.set(x.r+","+x.c,{v:x.v,by:x.by,p:x.p})});
+    const m=new Map();s.docs.forEach(d=>{const x=d.data();m.set(x.r+","+x.c,{v:x.v,by:x.by,p:x.p,u:x.u})});
     cells=m;render();solved();
   });
   if(room)room.join(code).then(x=>{nr=x;x.onPeers(ch=>{peers=ch.peers.filter(p=>!p.isMe);render()});setPresence()}).catch(()=>{});
@@ -376,11 +383,11 @@ function render(){
     if(bl(r,c))continue;
     const k=r+","+c,e=els[r*puz.w+c],v=cells.get(k),L=e.lastChild;
     const bd=wrong.has(k)||((auto||puz.auto)&&hasSol&&v&&v.v&&puz.g[r][c]!==v.v);
-    L.textContent=v?v.v:"";L.style.color=bd?"#e11d48":(v&&v.v?PAL[(+v.by||0)%8]:"");
+    L.textContent=v?v.v:"";L.style.color=bd?"#e11d48":"";
     
     const isSel=sel.r===r&&sel.c===c;
     e.classList.toggle("sel",isSel);e.classList.toggle("word",!isSel&&inW.has(k));e.classList.toggle("bad",bd);
-    const pc=pm.get(k);e.style.boxShadow=pc?`inset 0 0 0 3px ${pc}`:"";
+    const pc=pm.get(k)||(isSel?PAL[myColor]:"");e.style.boxShadow=pc?`inset 0 0 0 3px ${pc}`:"";
   }
   const st=cur[0],n=nums.get(st[0]+","+st[1]);
   $("#clueText").textContent=n+(dir==="A"?" Across: ":" Down: ")+((dir==="A"?mA:mD)[n]||"");
@@ -405,8 +412,8 @@ function render(){
 function put(v,p){
   if(puz.time)return;
   if(puz.paused)togglePause();
-  const k=sel.r+","+sel.c;cells.set(k,{v,by:myColor,p:p?1:0});wrong.delete(k);
-  db.doc(`games/${code}/cells/${sel.r}_${sel.c}`).set({r:sel.r,c:sel.c,v,by:myColor,p:p?1:0}).catch(()=>{$("#gmsg").textContent="Couldn’t save that letter. Check your connection."});
+  const k=sel.r+","+sel.c;cells.set(k,{v,by:myColor,u:pid(),p:p?1:0});wrong.delete(k);
+  db.doc(`games/${code}/cells/${sel.r}_${sel.c}`).set({r:sel.r,c:sel.c,v,by:myColor,u:pid(),p:p?1:0}).catch(()=>{$("#gmsg").textContent="Couldn’t save that letter. Check your connection."});
 }
 function step(n){
   const cur=word(sel.r,sel.c,dir),i=cur.findIndex(x=>x[0]===sel.r&&x[1]===sel.c),j=i+n;
@@ -451,7 +458,7 @@ function solved(){
   }
   done=ok;
   if(ok){
-    if(!puz.time){puz.time=elapsed();patch({time:puz.time})}
+    if(!puz.time){puz.time=elapsed();patch({time:puz.time,solvedAt:Date.now(),who:tally([...cells.values()])})}
     if(!cheered){cheered=true;showWin(true)}
   }else if(full&&!puz.auto){puz.auto=true;patch({auto:true});shared()}
 }
@@ -522,15 +529,78 @@ $("#menu").onclick=e=>{
 };
 $("#auto").checked=auto;$("#auto").onchange=e=>{auto=e.target.checked;ls("xw-auto",auto?"1":"0");render()};
 document.addEventListener("click",e=>{if(!e.target.closest("#menu,#tools"))$("#menu").hidden=true});
-function rem(){
-  let a=[];try{a=JSON.parse(ls("xw-recent")||"[]")}catch(e){}
-  a=a.filter(x=>x.c!==code);a.unshift({c:code,t:puz.title});ls("xw-recent",JSON.stringify(a.slice(0,6)));
-}
+let games=[],listening=false;const filled=new Set();
+const hs=p=>{let h=0;for(const ch of JSON.stringify([p.g,p.A.map(x=>x.t)]))h=(h*31+ch.charCodeAt(0))|0;return h};
+function tally(list){const w={};list.forEach(v=>{if(!v.v)return;const id=v.u||(profiles.find(p=>p.k===v.by)||{}).id;if(id)w[id]=(w[id]||0)+1});return w}
+const nameOf=id=>(profiles.find(p=>p.id===id)||{}).n||id;
+const el=(tag,text,parent)=>{const e=document.createElement(tag);e.textContent=text;parent.append(e);return e};
 function drawRecent(){
-  let a=[];try{a=JSON.parse(ls("xw-recent")||"[]")}catch(e){}
-  $("#recent").hidden=!a.length;const l=$("#rl");l.textContent="";
-  a.forEach(x=>{const b=document.createElement("button");b.className="alt";b.style.cssText="display:block;width:100%;text-align:left;margin:4px 0";b.textContent=x.t+" · "+x.c;b.onclick=()=>join(x.c);l.append(b)});
+  if(listening){drawHome();return}listening=true;
+  db.collection("games").onSnapshot(s=>{
+    games=s.docs.map(d=>({...d.data(),code:d.id})).filter(g=>g.g).sort((a,b)=>b.made-a.made);
+    games.filter(g=>g.time&&!g.who&&!filled.has(g.code)).forEach(async g=>{filled.add(g.code);
+      const q=await getDocs(collection(fs,`games/${g.code}/cells`));
+      setDoc(doc(fs,"games/"+g.code),{who:tally(q.docs.map(d=>d.data())),solvedAt:g.made+g.time},{merge:true})});
+    if(!started)drawHome();
+  });
 }
+async function delGame(c){
+  if(!confirm("Delete this game for everyone? It also comes out of your stats."))return;
+  for(const sub of["cells","chat","players"]){const q=await getDocs(collection(fs,`games/${c}/${sub}`));await Promise.all(q.docs.map(d=>deleteDoc(d.ref)))}
+  await deleteDoc(doc(fs,"games/"+c));
+}
+function row(g,box){
+  const r=el("div","",box);r.className="gr";
+  el("button",g.title+(g.time?" · "+fmt(g.time):""),r).onclick=()=>join(g.code);
+  if(!g.time){const a=el("button",g.arch?"↩":"✓",r);a.title=a.ariaLabel=g.arch?"Move back":"Move to finished";a.onclick=()=>setDoc(doc(fs,"games/"+g.code),{arch:!g.arch},{merge:true})}
+  const d=el("button","🗑",r);d.ariaLabel="Delete";d.onclick=()=>delGame(g.code);
+}
+function drawHome(){
+  const open=games.filter(g=>!g.time&&!g.arch),fin=games.filter(g=>g.time||g.arch),l=$("#rl"),f=$("#fl"),t=$("#st");
+  $("#recent").hidden=!open.length;l.textContent=f.textContent=t.textContent="";
+  open.forEach(g=>row(g,l));fin.forEach(g=>row(g,f));
+  const solved=games.filter(g=>g.time);
+  profiles.forEach(p=>{
+    const mine=solved.filter(g=>g.who&&g.who[p.id]);if(!mine.length)return;
+    el("p",p.n+": "+mine.length+" solved · "+mine.reduce((n,g)=>n+g.who[p.id],0)+" squares · best "+fmt(Math.min(...mine.map(g=>g.time))),t);
+  });
+  if(!t.textContent)el("p","Stats appear after your first finished puzzle.",t);
+  const now=new Date();// Wrapped starts with the 2027 edition
+  $("#wrapb").hidden=!((now.getMonth()===11&&now.getDate()>=21&&now.getFullYear()>=2027)||(now.getMonth()===0&&now.getFullYear()>=2028));
+  note();
+}
+function note(){
+  const src=$("#src").value;if(!src)return;const t=src+" "+$("#dt").value;
+  $("#amsg").textContent=games.some(g=>g.src===t||g.title===t)?"✓ You’ve already played this one.":"";
+}
+$("#dt").addEventListener("change",note);$("#src").addEventListener("change",note);
+$("#homeb").onclick=()=>{location.href=location.pathname};
+$("#wrapb").onclick=()=>{
+  const now=new Date(),year=now.getMonth()===0?now.getFullYear()-1:now.getFullYear();
+  const list=games.filter(g=>g.time&&new Date(g.solvedAt||g.made).getFullYear()===year);
+  const top=a=>{const c={};a.forEach(x=>c[x]=(c[x]||0)+1);return Object.keys(c).sort((x,y)=>c[y]-c[x])[0]};
+  const sq={};list.forEach(g=>Object.entries(g.who||{}).forEach(([id,n])=>sq[id]=(sq[id]||0)+n));
+  const rank=Object.keys(sq).sort((a,b)=>sq[b]-sq[a]);
+  const slides=[["Your "+year+" in crosswords","Tap to begin"]];
+  if(list.length){
+    const fast=list.reduce((a,b)=>b.time<a.time?b:a),slow=list.reduce((a,b)=>b.time>a.time?b:a),mins=Math.round(list.reduce((n,g)=>n+g.time,0)/60000);
+    slides.push([list.length+(list.length===1?" puzzle":" puzzles"),"solved together"],[mins+" minutes","spent puzzling"],
+      [fmt(fast.time),"Fastest: "+fast.title],[fmt(slow.time),"The one that fought back: "+slow.title],
+      [top(list.map(g=>new Date(g.solvedAt||g.made).toLocaleDateString("en",{weekday:"long"}))),"was your favourite day to finish"]);
+    if(rank.length)slides.push([nameOf(rank[0]),"Square champion with "+sq[rank[0]]],["The team",rank.map(id=>nameOf(id)+" "+sq[id]).join(" · ")]);
+    slides.push([year+" wrapped 🎉",list.length+" puzzles · fastest "+fmt(fast.time)+(rank.length?" · MVP "+nameOf(rank[0]):""),true]);
+  }else slides.push(["Nothing yet","Finish a puzzle and it’ll show up here."]);
+  let i=0;const w=$("#wrap");
+  const show=()=>{
+    const[big,small,last]=slides[i];w.textContent="";w.hidden=false;
+    w.style.background=`linear-gradient(160deg,hsl(${250+i*47},70%,35%),hsl(${320+i*47},75%,45%))`;
+    el("h2",big,w);el("p",small,w);
+    if(last)el("button","Share",w).onclick=async e=>{e.stopPropagation();const text="Our "+year+" Crosswords Wrapped: "+small;
+      try{if(navigator.share)await navigator.share({text});else{await navigator.clipboard.writeText(text);e.target.textContent="Copied!"}}catch(x){}};
+    el("small",last?"Tap to close":"Tap to continue",w);
+  };
+  w.onclick=()=>{if(++i<slides.length)show();else w.hidden=true};show();
+};
 
 /* ---------- online archive (q726kbxun.github.io/xwords) ---------- */
 const BASE="https://q726kbxun.github.io/xwords/xwords_data_";
@@ -563,7 +633,7 @@ function latest(x){
 }
 function setLatest(){
   loadArch().then(({idx})=>{const l=latest(idx[$("#src").value]);
-    if(l)$("#dt").value=l[0]+"-"+l[1].padStart(2,"0")+"-"+l[2].padStart(2,"0")});
+    if(l)$("#dt").value=l[0]+"-"+l[1].padStart(2,"0")+"-"+l[2].padStart(2,"0");note()});
 }
 async function initArch(){
   try{
@@ -581,6 +651,8 @@ function fromArch(d,name){
   return mk(d[0],d[1],g,(d[6]&&d[6].title)||name,null,{A,D});
 }
 async function newGame(p){
+  const h=hs(p),old=games.find(x=>hs(x)===h);
+  if(old&&!confirm("You’ve already played this puzzle"+(old.time?" (solved in "+fmt(old.time)+")":"")+". OK starts it fresh. Cancel opens the old game.")){join(old.code);return}
   const L="ABCDEFGHJKLMNPQRSTUVWXYZ";let c="";for(let i=0;i<5;i++)c+=L[Math.floor(Math.random()*L.length)];
   await db.doc("games/"+c).set({...p,made:Date.now()});join(c);
 }
@@ -591,7 +663,8 @@ $("#fetch").onclick=async()=>{
     const pk=(o,k)=>o&&(o[k]??o[String(+k)]);
     const info=pk(pk(pk(idx[src],y),m),d);
     if(!info){const l=latest(idx[src]);throw Error("That date isn’t in the archive."+(l?" The latest is "+l.join("-")+".":""))}
-    await newGame(fromArch(await gz(hdr,await rng(...info)),src+" "+$("#dt").value));
+    const tag=src+" "+$("#dt").value;
+    await newGame({...fromArch(await gz(hdr,await rng(...info)),tag),src:tag});
   }catch(e){msg(e.message||"Couldn’t load that puzzle.")}
   b.disabled=false;
 };
@@ -633,7 +706,7 @@ $("#view").onclick=()=>setView($("#lv").hidden);
 if(matchMedia("(min-width:900px)").matches)$("details").open=true;
 if(TOUCH){
   document.body.classList.add("touch");
-  const bar=$("#game>.row:first-child>.row");bar.prepend($("#timer"));bar.append($("#chatb"));$("#dock").hidden=false;$("#dock").prepend($("#clue"));
+  const bar=$("#game>.row:first-child>.row");bar.prepend($("#timer"));bar.prepend($("#homeb"));bar.append($("#chatb"));$("#dock").hidden=false;$("#dock").prepend($("#clue"));
   ["QWERTYUIOP","ASDFGHJKL","ZXCVBNM⌫"].forEach(keys=>{
     const row=document.createElement("div");
     for(const ch of keys){const b=document.createElement("button");b.type="button";b.textContent=ch;b.onclick=()=>{if(started)ch==="⌫"?back():typeL(ch)};row.append(b)}
