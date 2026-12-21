@@ -109,10 +109,11 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
 .touch #chatb{position:relative;inset:auto;width:auto;height:auto;padding:4px 8px;background:none;box-shadow:none;border-radius:6px}
 .touch #chat{top:calc(52px + env(safe-area-inset-top,0px));bottom:auto;right:8px}
 #game #clue .alt{font-size:34px;line-height:1;min-width:52px;min-height:48px;padding:0;align-self:stretch;flex:none}
-.big #clueText{font-size:21px;line-height:1.25}.big .cl{font-size:18px}.big .lr{font-size:20px}.big #msgs,.big #ci{font-size:18px}.big .chip{font-size:16px}
-.big .cell i{font-size:calc(var(--cs,30px)*.33)}.big .bx span{width:32px;height:36px}
-.big.touch #grid{width:min(100%,calc(100dvh - 315px))}.big.touch #lv{max-height:calc(100dvh - 330px)}
-#win{position:fixed;left:12px;right:12px;top:70px;max-width:420px;margin:auto;z-index:8;background:var(--card);border:2px solid var(--fg);box-shadow:0 8px 30px #0006;padding:14px;border-radius:12px}
+#clue{height:72px;margin-bottom:10px;overflow:hidden}.touch #clue{height:72px;margin:0;padding:2px 4px}
+#clueText{line-height:1.2}#clueText.long{font-size:15px}
+.big #clueText{font-size:23px;line-height:1.15}.big #clueText.long{font-size:18px}
+.big .cl{font-size:18px}.big .lr>div:first-child{font-size:21px}
+.touch #game #clue .alt{min-width:44px}
 </style>
 </head>
 <body>
@@ -152,7 +153,7 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
 <section id="game" hidden>
   <div class="row" style="justify-content:space-between">
     <div><b id="title"></b><div class="mute">Code <b id="code"></b> · <span id="timer"></span></div></div>
-    <div class="row"><button class="alt" id="copy">Share</button><button class="alt" id="pause" aria-label="Pause timer">⏸</button><button class="alt" id="view">List</button><button class="alt" id="pencil" aria-label="Pencil mode">✏️</button><button class="alt" id="tools">Tools ▾</button>
+    <div class="row"><button class="alt" id="copy">Share</button><button class="alt" id="pause" aria-label="Pause timer">⏸</button><button class="alt" id="view">List</button><button class="alt" id="tools">Tools ▾</button>
       <div id="menu" hidden>
         <button data-a="cl">Check letter</button><button data-a="cw">Check word</button><button data-a="cp">Check puzzle</button>
         <button data-a="rl">Reveal letter</button><button data-a="rw">Reveal word</button><button data-a="rp">Reveal puzzle</button>
@@ -374,7 +375,7 @@ function render(){
     const k=r+","+c,e=els[r*puz.w+c],v=cells.get(k),L=e.lastChild;
     const bd=wrong.has(k)||((auto||puz.auto)&&hasSol&&v&&v.v&&puz.g[r][c]!==v.v);
     L.textContent=v?v.v:"";L.style.color=bd?"#e11d48":(v&&v.v?PAL[(+v.by||0)%8]:"");
-    L.style.opacity=v&&v.p?.55:1;L.style.fontStyle=v&&v.p?"italic":"";
+    
     const isSel=sel.r===r&&sel.c===c;
     e.classList.toggle("sel",isSel);e.classList.toggle("word",!isSel&&inW.has(k));e.classList.toggle("bad",bd);
     const pc=pm.get(k);e.style.boxShadow=pc?`inset 0 0 0 3px ${pc}`:"";
@@ -387,6 +388,7 @@ function render(){
     clEl[k].classList.toggle("done",word(p[0],p[1],d).every(x=>!empty(x[0],x[1])));
   }
   drawList(n);
+  $("#clueText").classList.toggle("long",$("#clueText").textContent.length>(document.body.classList.contains("big")?44:80));
   const ch=$("#chips");ch.textContent="";
   const chip=(name,k,me)=>{
     const d=document.createElement("div");d.className="chip";
@@ -397,6 +399,7 @@ function render(){
   };
   chip($("#name").value||"Player",myColor,true);
   peers.forEach(p=>{const q=p.presence||{};chip(String(q.n||"Player").slice(0,14),+q.k||0,false)});
+  fitBoard();
 }
 function put(v,p){
   if(puz.paused)togglePause();
@@ -515,7 +518,6 @@ $("#menu").onclick=e=>{
   $("#menu").hidden=true;
 };
 $("#auto").checked=auto;$("#auto").onchange=e=>{auto=e.target.checked;ls("xw-auto",auto?"1":"0");render()};
-$("#pencil").onclick=()=>{pen=pen?0:1;$("#pencil").classList.toggle("on",!!pen)};
 document.addEventListener("click",e=>{if(!e.target.closest("#menu,#tools"))$("#menu").hidden=true});
 function rem(){
   let a=[];try{a=JSON.parse(ls("xw-recent")||"[]")}catch(e){}
@@ -634,7 +636,15 @@ if(TOUCH){
     $("#keys").append(row);
   });
 }
-function setBig(v){document.body.classList.toggle("big",v);$("#big").checked=v;ls("xw-big",v?"1":"");dispatchEvent(new Event("resize"))}
+function setBig(v){document.body.classList.toggle("big",v);$("#big").checked=v;ls("xw-big",v?"1":"");render()}
+/* phones: size the board to the space above the keyboard, with a gap before the clue */
+function fitBoard(){
+  const g=$("#grid");if(!TOUCH||!started||g.hidden)return;
+  const room=$("#dock").getBoundingClientRect().top-g.getBoundingClientRect().top-14;
+  g.style.width=Math.min(g.parentElement.clientWidth-6,Math.max(260,room*puz.w/puz.h))+"px";
+  g.style.setProperty("--cs",g.clientWidth/puz.w+"px");
+}
+addEventListener("resize",()=>requestAnimationFrame(fitBoard));
 $("#big").onchange=e=>setBig(e.target.checked);
 setBig(!!ls("xw-big"));
 </script>
