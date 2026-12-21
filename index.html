@@ -92,6 +92,22 @@ input[type=text],select,input[type=date]{border-radius:6px}
 #keys button:active{background:var(--word)}
 .touch main{padding-bottom:275px}.touch .fab{bottom:260px}.touch #chat{bottom:316px}
 .touch #grid{max-width:min(560px,max(280px,calc(100dvh - 345px)))}
+#grid,.bx{--card:#fdf8ec;--line:#b8b1a2;--ink:#121212;--word:#a7d8ff;--sel:#ffda00;--fg:#121212;color:#121212}
+html,body{overflow-x:hidden;overscroll-behavior:none}
+.touch #pencil{display:none}
+@media (max-width:899px){.touch details{display:none}}
+body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulation}
+.touch.playing h1,.touch #game>.row:first-child>div:first-child{display:none}
+.touch.playing main{padding:2px 3px 0}
+.touch #game>.row:first-child>.row{width:100%;justify-content:space-between;flex-wrap:nowrap;gap:0}
+.touch #timer{font-variant-numeric:tabular-nums;font-weight:600}
+.touch .chips{margin:4px 0;flex-wrap:nowrap;overflow-x:auto}.touch .chip{white-space:nowrap;font-size:13px}
+.touch #grid{width:min(100%,calc(100dvh - 295px));max-width:none;min-width:280px;margin:2px auto}
+.touch #lv{max-height:calc(100dvh - 310px);overflow-y:auto;overscroll-behavior:contain}
+.touch #clue{min-height:48px;padding:4px 6px}
+.touch #keys>div{margin-top:5px;gap:4px}.touch #keys button{height:46px}
+.touch #chatb{position:relative;inset:auto;width:auto;height:auto;padding:4px 8px;background:none;box-shadow:none;border-radius:6px}
+.touch #chat{top:calc(52px + env(safe-area-inset-top,0px));bottom:auto;right:8px}
 </style>
 </head>
 <body>
@@ -291,7 +307,7 @@ function fixDir(){
 function start(){
   if(started)return;started=true;msg("");
   $("#home").hidden=true;$("#game").hidden=false;
-  $("#title").textContent=puz.title;rem();
+  $("#title").textContent=puz.title;rem();document.body.classList.add("playing");
   try{if(!sessionStorage.getItem("j"+code)){sessionStorage.setItem("j"+code,"1");
     db.doc(`games/${code}/chat/${Date.now()}_${myId}`).set({sys:1,n:"",k:myColor,t:Date.now(),text:$("#name").value.trim()+" joined"}).catch(()=>{})}}catch(e){}$("#code").textContent=code;
   hasSol=puz.g.some(r=>/[A-Z]/.test(r));
@@ -445,7 +461,7 @@ $("#copy").onclick=async()=>{
 const whites=()=>{const o=[];for(let r=0;r<puz.h;r++)for(let c=0;c<puz.w;c++)if(!bl(r,c))o.push([r,c]);return o};
 function chk(list){
   let bad=0;list.forEach(([r,c])=>{const v=cells.get(r+","+c);if(v&&v.v&&puz.g[r][c]!==v.v){wrong.add(r+","+c);bad++}});
-  $("#gmsg").textContent=bad?bad+" wrong, shown in red until you change them.":"Everything filled in there is correct.";render();
+  render();
 }
 function reveal(list){const k0={...sel};for(const[r,c]of list){sel={r,c};put(puz.g[r][c],0)}sel=k0;after();solved()}
 $("#tools").onclick=()=>{$("#menu").hidden=!$("#menu").hidden};
@@ -571,7 +587,8 @@ $("#view").onclick=()=>setView($("#lv").hidden);
 $("#clueText").onclick=()=>{dir=dir==="A"?"D":"A";fixDir();after()};
 if(matchMedia("(min-width:900px)").matches)$("details").open=true;
 if(TOUCH){
-  document.body.classList.add("touch");$("#dock").hidden=false;$("#dock").prepend($("#clue"));
+  document.body.classList.add("touch");
+  const bar=$("#game>.row:first-child>.row");bar.prepend($("#timer"));bar.append($("#chatb"));$("#dock").hidden=false;$("#dock").prepend($("#clue"));
   ["QWERTYUIOP","ASDFGHJKL","ZXCVBNM⌫"].forEach(keys=>{
     const row=document.createElement("div");
     for(const ch of keys){const b=document.createElement("button");b.type="button";b.textContent=ch;b.onclick=()=>{if(started)ch==="⌫"?back():typeL(ch)};row.append(b)}
