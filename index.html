@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Family Crossword</title>
+<meta name="claude:search" content="A real-time multiplayer crossword for families and friends. Load a standard .puz or .ipuz puzzle file, share a five-letter room code, and everyone fills in the same grid together with colored cursors and letters. Similar to the LA Times or NYT shared crossword mode, with no four-player cap.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#faf8f4;--fg:#1d1b18;--mute:#6b665e;--card:#fff;--line:#bdb7ab;--ink:#26231f;--word:#dbe8ff;--sel:#ffe27a;--bad:#ffc9c9;--btn:#26231f;--btnfg:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171614;--fg:#f2efe9;--mute:#a39e94;--card:#24221f;--line:#4a463f;--ink:#0b0a09;--word:#27395c;--sel:#8a6d12;--bad:#6b2a2a;--btn:#f2efe9;--btnfg:#171614}}
+:root[data-theme="dark"]{--bg:#171614;--fg:#f2efe9;--mute:#a39e94;--card:#24221f;--line:#4a463f;--ink:#0b0a09;--word:#27395c;--sel:#8a6d12;--bad:#6b2a2a;--btn:#f2efe9;--btnfg:#171614}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:600px;margin:0 auto;padding:14px 10px 40px}
+h1{font:700 22px/1.2 Georgia,"Times New Roman",serif;margin:4px 0 2px}
+p{margin:6px 0}.mute{color:var(--mute);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+button,.btn{font:inherit;font-weight:600;background:var(--btn);color:var(--btnfg);border:0;border-radius:8px;padding:10px 14px;cursor:pointer;display:inline-block}
+button.alt{background:transparent;color:var(--fg);border:1px solid var(--line)}
+input[type=text]{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+[hidden]{display:none!important}
+#grid{display:grid;width:100%;max-width:560px;margin:8px auto;border:2px solid var(--ink);touch-action:manipulation;user-select:none}
+.cell{position:relative;aspect-ratio:1;background:var(--card);border:.5px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:calc(var(--cs,30px)*.55);cursor:pointer}
+.cell.blk{background:var(--ink);cursor:default}
+.cell i{position:absolute;top:1px;left:2px;font-style:normal;font-size:calc(var(--cs,30px)*.27);line-height:1;color:var(--mute)}
+.cell b{font-weight:600;padding-top:.12em}
+.cell.word{background:var(--word)}.cell.sel{background:var(--sel)}.cell.bad b{font-weight:800}
+#clue{display:flex;gap:6px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:56px}
+#clue span{flex:1}#clue button{padding:6px 12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chip{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:3px 10px 3px 4px;font-size:14px;background:var(--card)}
+.chip s{width:16px;height:16px;border-radius:50%;display:block}
+#kb{position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;font-size:16px;border:0;padding:0}
+details{margin-top:10px}summary{font-weight:600;cursor:pointer;padding:6px 0}
+.cl{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:14px}
+.cl div{cursor:pointer;padding:3px 0}.cl h3{margin:4px 0;font-size:14px}
+#win{background:var(--sel);border-radius:10px;padding:10px;text-align:center;font-weight:700;margin:8px 0}
+@media (max-width:480px){.cl{grid-template-columns:1fr}}
+.sw{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px}.swb{width:36px;height:36px;border-radius:50%;padding:0;border:3px solid transparent}.swb.on{border-color:var(--fg)}.swb:disabled{opacity:.2;cursor:not-allowed}
+.fab{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));width:48px;height:48px;border-radius:50%;padding:0;font-size:22px;box-shadow:0 2px 8px #0004;z-index:5}
+.fab u{position:absolute;top:6px;right:6px;width:11px;height:11px;border-radius:50%;background:#e5484d}
+#chat{position:fixed;right:14px;bottom:calc(72px + env(safe-area-inset-bottom,0px));width:min(320px,calc(100vw - 28px));background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 16px #0004;padding:8px;z-index:5}
+#msgs{max-height:40vh;overflow:auto;font-size:14px;margin-bottom:6px}#cf{display:flex;gap:6px}#cf input{flex:1}
+select,input[type=date]{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:0}
+.row{position:relative}
+#menu{position:absolute;right:0;top:100%;margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 16px #0004;padding:6px;z-index:6;display:flex;flex-direction:column;gap:2px;min-width:170px}
+#menu button{background:none;color:var(--fg);text-align:left;font-weight:500;padding:9px 10px}#menu label{padding:9px 10px;font-size:15px}
+.alt.on{background:var(--btn);color:var(--btnfg)}
+.cl .cur{background:var(--word);font-weight:600;border-radius:4px}.cl .done{color:var(--mute);text-decoration:line-through}
+</style>
+</head>
+<body>
+<main>
+<h1>Family Crossword</h1>
+
+<section id="home">
+  <p class="mute">Solve together in real time. Everyone plays at once, with no player limit.</p>
+  <div class="card" id="prof">
+    <p><b>Who’s playing?</b></p>
+    <input type="text" id="name" maxlength="14" placeholder="Your name" autocomplete="off">
+    <p class="mute" id="pmsg"></p>
+    <p class="mute">Pick your color. Ones other players use are greyed out.</p>
+    <div class="sw" id="sw"></div>
+    <button id="enter">Continue</button>
+  </div>
+  <div id="lobby" hidden>
+    <p>Playing as <b id="who"></b> <button class="alt" id="out" style="padding:4px 10px;margin-left:6px">Switch player</button></p>
+    <div class="card" id="recent" hidden><p><b>Continue a game</b></p><div id="rl"></div></div>
+    <div class="card">
+      <p><b>Start a new game</b></p>
+      <label class="btn" for="file">Choose puzzle file</label>
+      <input type="file" id="file" accept=".puz,.ipuz,.json" hidden>
+      <p class="mute" style="margin-top:16px">Or pick one from the online archive</p>
+      <div class="row"><select id="src"></select><input type="date" id="dt"><button id="fetch">Load</button></div>
+      <p class="mute" id="amsg">Loading puzzle list…</p>
+    </div>
+    <div class="card">
+      <p><b>Join a game</b></p>
+      <div class="row"><input type="text" id="join" maxlength="5" placeholder="Code" size="8" autocapitalize="characters" autocomplete="off"><button id="go">Join</button></div>
+    </div>
+  </div>
+  <p id="msg" class="mute"></p>
+  <p id="warn" class="mute" hidden>Live sync isn’t available. Check your Firebase setup.</p>
+</section>
+
+<section id="game" hidden>
+  <div class="row" style="justify-content:space-between">
+    <div><b id="title"></b><div class="mute">Code <b id="code"></b> · <span id="timer"></span></div></div>
+    <div class="row"><button class="alt" id="copy">Share</button><button class="alt" id="pencil" aria-label="Pencil mode">✏️</button><button class="alt" id="tools">Tools ▾</button>
+      <div id="menu" hidden>
+        <button data-a="cl">Check letter</button><button data-a="cw">Check word</button><button data-a="cp">Check puzzle</button>
+        <button data-a="rl">Reveal letter</button><button data-a="rw">Reveal word</button><button data-a="rp">Reveal puzzle</button>
+        <label><input type="checkbox" id="auto"> Autocheck</label>
+      </div></div>
+  </div>
+  <div class="chips" id="chips"></div>
+  <div id="clue"><button class="alt" id="prev">‹</button><span id="clueText"></span><button class="alt" id="next">›</button></div>
+  <div id="win" hidden>Solved! Nice work, everyone.</div>
+  <div id="grid"></div>
+  <p id="gmsg" class="mute"></p>
+  <button class="fab" id="chatb" aria-label="Chat">💬<u id="dot" hidden></u></button>
+  <div id="chat" hidden><div id="msgs"></div><form id="cf"><input type="text" id="ci" maxlength="200" placeholder="Message…" autocomplete="off"><button>Send</button></form></div>
+  <details><summary>All clues</summary><div class="cl"><div id="clA"></div><div id="clD"></div></div></details>
+</section>
+</main>
+<input id="kb" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Type letters">
+
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getFirestore,doc,collection,setDoc,onSnapshot}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+const $=s=>document.querySelector(s);
+const PAL=["#e5484d","#3b82f6","#16a34a","#d97706","#9333ea","#0891b2","#db2777","#65a30d"];
+const clEl={};let pen=0,auto=ls("xw-auto")==="1",profiles=[],done=false,autoDone=false,want=location.hash.slice(1).toUpperCase(),db=null,room=null,nr=null,code="",puz=null,cells=new Map(),sel={r:0,c:0},dir="A",peers=[],myColor=0,els=[],nums=new Map(),rev=new Map(),mA={},mD={},hasSol=false,wrong=new Set(),started=false;
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+const sc=ls("xw-color");myColor=sc!==null?(+sc||0)%8:Math.floor(Math.random()*8);
+$("#name").value=ls("xw-name")||"";
+const msg=t=>{$("#msg").textContent=t||""};
+/* ---------- Firebase (paste your config from the Firebase console) ---------- */
+const firebaseConfig={
+  apiKey:"PASTE_ME",authDomain:"PASTE_ME",projectId:"PASTE_ME",storageBucket:"PASTE_ME",messagingSenderId:"PASTE_ME",appId:"PASTE_ME"
+};
+const fs=getFirestore(initializeApp(firebaseConfig));
+const myId=Math.random().toString(36).slice(2,10);
+db={
+  doc:p=>({set:d=>setDoc(doc(fs,p),d),onSnapshot:(f,e)=>onSnapshot(doc(fs,p),s=>f({exists:s.exists(),data:()=>s.data()}),e)}),
+  collection:p=>({onSnapshot:(f,e)=>onSnapshot(collection(fs,p),s=>f({docs:s.docs.map(d=>({id:d.id,data:()=>d.data()}))}),e)})
+};
+room={join:async c=>{
+  let mine={},last=[];
+  const ref=doc(fs,`games/${c}/players/${myId}`);
+  const push=()=>setDoc(ref,{...mine,t:Date.now()}).catch(()=>{});
+  setInterval(()=>{if(mine.n!==undefined)push()},15000);
+  return{
+    presence:async p=>{mine={...mine,...p};push()},
+    onPeers:f=>{
+      const emit=()=>f({peers:last.filter(x=>x.id!==myId&&Date.now()-x.t<45000).map(x=>({presence:x,isMe:false}))});
+      onSnapshot(collection(fs,`games/${c}/players`),s=>{last=s.docs.map(d=>({...d.data(),id:d.id}));emit()});
+      setInterval(emit,15000);
+    }};
+}};
+const ready=Promise.resolve();
+
+/* ---------- puzzle parsing ---------- */
+function mk(w,h,g,title,list,map){
+  const bl=(r,c)=>r<0||c<0||r>=h||c>=w||g[r][c]==="#";
+  const A=[],D=[];let n=0,i=0;
+  for(let r=0;r<h;r++)for(let c=0;c<w;c++){
+    if(bl(r,c))continue;
+    const a=bl(r,c-1)&&!bl(r,c+1),d=bl(r-1,c)&&!bl(r+1,c);
+    if(!a&&!d)continue;n++;
+    if(a)A.push({n,t:map?(map.A[n]||""):(list[i++]||"")});
+    if(d)D.push({n,t:map?(map.D[n]||""):(list[i++]||"")});
+  }
+  return{w,h,g,title:title||"Untitled puzzle",A,D};
+}
+function parsePuz(buf){
+  const b=new Uint8Array(buf);
+  if(String.fromCharCode(...b.slice(2,13))!=="ACROSS&DOWN")throw Error("That doesn’t look like a .puz file.");
+  const dv=new DataView(buf),w=b[0x2c],h=b[0x2d],n=dv.getUint16(0x2e,true);
+  if(dv.getUint16(0x32,true)!==0)throw Error("This puzzle is scrambled, which isn’t supported.");
+  const rd=(s,e)=>{let t="";for(let i=s;i<e;i++)t+=String.fromCharCode(b[i]);return t};
+  const sol=rd(0x34,0x34+w*h);let p=0x34+2*w*h;const s=[];
+  for(let i=0;i<3+n;i++){let e=p;while(e<b.length&&b[e])e++;s.push(rd(p,e));p=e+1}
+  const g=[];for(let r=0;r<h;r++)g.push(sol.slice(r*w,r*w+w).replace(/\./g,"#").toUpperCase());
+  return mk(w,h,g,s[0],s.slice(3),null);
+}
+function parseIpuz(j){
+  const P=j.puzzle,h=P.length,w=P[0].length,blk=j.block||"#",S=j.solution;
+  const cv=x=>x&&typeof x==="object"?x.cell:x;
+  const g=P.map((row,r)=>row.map((x,c)=>{
+    const v=cv(x);if(v===blk||v===null)return"#";
+    let s=S&&S[r]&&S[r][c];if(s&&typeof s==="object")s=s.value;
+    return typeof s==="string"&&/^[A-Za-z]/.test(s)?s[0].toUpperCase():"_";
+  }).join(""));
+  const cl=k=>{const o={};for(const x of(j.clues[k]||j.clues[k.toLowerCase()]||[])){
+    const n=Array.isArray(x)?x[0]:x.number,t=Array.isArray(x)?x[1]:x.clue;o[n]=String(t)}return o};
+  return mk(w,h,g,j.title,null,{A:cl("Across"),D:cl("Down")});
+}
+
+/* ---------- home actions ---------- */
+const pid=()=>$("#name").value.trim().toLowerCase().replace(/[^a-z0-9]/g,"");
+function drawSw(){
+  const me=pid(),sw=$("#sw");sw.textContent="";
+  PAL.forEach((col,i)=>{
+    const b=document.createElement("button");b.type="button";b.className="swb"+(i===myColor?" on":"");b.style.background=col;
+    b.disabled=profiles.some(p=>p.k===i&&p.id!==me);b.setAttribute("aria-label","Color "+(i+1));
+    b.onclick=()=>{myColor=i;drawSw()};sw.append(b);
+  });
+}
+function onName(){
+  const p=profiles.find(x=>x.id===pid());
+  if(p){myColor=p.k;$("#pmsg").textContent="Welcome back, "+p.n+"!"}
+  else{$("#pmsg").textContent=pid()?"New player. Pick a color.":"";
+    if(profiles.some(x=>x.k===myColor&&x.id!==pid()))myColor=[0,1,2,3,4,5,6,7].find(i=>!profiles.some(x=>x.k===i))??0}
+  drawSw();
+}
+async function enter(){
+  const id=pid();if(!id){$("#pmsg").textContent="Type your name first.";return}
+  if(profiles.some(p=>p.k===myColor&&p.id!==id)){$("#pmsg").textContent="That color was just taken. Pick another.";drawSw();return}
+  const n=$("#name").value.trim();ls("xw-name",n);ls("xw-color",myColor);
+  db.doc("profiles/"+id).set({id,n,k:myColor}).catch(()=>{});
+  $("#prof").hidden=true;$("#lobby").hidden=false;$("#who").textContent=n;setPresence();
+  if(!enter.i){enter.i=1;initArch()}
+  drawRecent();
+  if(want&&!puz){const w=want;want="";join(w)}
+}
+$("#name").oninput=onName;$("#enter").onclick=enter;
+$("#out").onclick=()=>{$("#prof").hidden=false;$("#lobby").hidden=true};
+db.collection("profiles").onSnapshot(s=>{
+  profiles=s.docs.map(d=>d.data());
+  if(!autoDone){autoDone=true;onName();if(ls("xw-name"))enter()}else drawSw();
+},()=>{$("#warn").hidden=false});
+$("#file").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    await ready;if(!db)throw Error("Live sync isn’t available in this view.");
+    const buf=await f.arrayBuffer();
+    const isPuz=/\.puz$/i.test(f.name)||new TextDecoder("latin1").decode(buf.slice(2,13))==="ACROSS&DOWN";
+    const p=isPuz?parsePuz(buf):parseIpuz(JSON.parse(new TextDecoder().decode(buf)));
+    const L="ABCDEFGHJKLMNPQRSTUVWXYZ";let c="";for(let i=0;i<5;i++)c+=L[Math.floor(Math.random()*L.length)];
+    await db.doc("games/"+c).set({...p,made:Date.now()});
+    join(c);
+  }catch(err){msg(err.message||"Couldn’t read that file.")}
+  e.target.value="";
+};
+$("#go").onclick=()=>{const c=$("#join").value.trim().toUpperCase();if(c)join(c)};
+async function join(c){
+  code=c;location.hash=c;msg("Looking for game "+c+"…");
+  await ready;if(!db){msg("");return}
+  const t=setTimeout(()=>{if(!puz)msg("Couldn’t find game "+c+". Check the code?")},10000);
+  db.doc("games/"+c).onSnapshot(s=>{if(s.exists&&!puz){clearTimeout(t);puz=s.data();start()}},()=>msg("Couldn’t load that game."));
+}
+
+/* ---------- game ---------- */
+const bl=(r,c)=>r<0||c<0||r>=puz.h||c>=puz.w||puz.g[r][c]==="#";
+function word(r,c,d){
+  const dr=d==="D"?1:0,dc=1-dr;let a=r,b=c;
+  while(!bl(a-dr,b-dc)){a-=dr;b-=dc}
+  const o=[];while(!bl(a,b)){o.push([a,b]);a+=dr;b+=dc}return o;
+}
+function fixDir(){
+  if(word(sel.r,sel.c,dir).length<2){const o=dir==="A"?"D":"A";if(word(sel.r,sel.c,o).length>1)dir=o}
+}
+function start(){
+  if(started)return;started=true;msg("");
+  $("#home").hidden=true;$("#game").hidden=false;
+  $("#title").textContent=puz.title;rem();$("#code").textContent=code;
+  hasSol=puz.g.some(r=>/[A-Z]/.test(r));
+  puz.A.forEach(x=>mA[x.n]=x.t);puz.D.forEach(x=>mD[x.n]=x.t);
+  let n=0;
+  const gr=$("#grid");gr.style.gridTemplateColumns=`repeat(${puz.w},1fr)`;
+  for(let r=0;r<puz.h;r++)for(let c=0;c<puz.w;c++){
+    const d=document.createElement("div");d.className="cell";
+    if(bl(r,c)){d.classList.add("blk")}
+    else{
+      d.dataset.r=r;d.dataset.c=c;
+      const a=bl(r,c-1)&&!bl(r,c+1),dn=bl(r-1,c)&&!bl(r+1,c);
+      if(a||dn){n++;nums.set(r+","+c,n);rev.set(n,[r,c]);const s=document.createElement("i");s.textContent=n;d.append(s)}
+      d.append(document.createElement("b"));
+    }
+    els.push(d);gr.append(d);
+  }
+  outer:for(let r=0;r<puz.h;r++)for(let c=0;c<puz.w;c++)if(!bl(r,c)){sel={r,c};break outer}
+  fixDir();
+  const lst=(id,arr,d)=>{arr.forEach(x=>{const e=document.createElement("div");e.textContent=x.n+". "+x.t;e.onclick=()=>{goClue(d,x.n);window.scrollTo({top:0,behavior:"smooth"})};clEl[d+x.n]=e;$(id).append(e)})};
+  const hA=document.createElement("h3");hA.textContent="Across";$("#clA").append(hA);lst("#clA",puz.A,"A");
+  const hD=document.createElement("h3");hD.textContent="Down";$("#clD").append(hD);lst("#clD",puz.D,"D");
+  gr.onclick=e=>{const t=e.target.closest(".cell");if(!t||t.classList.contains("blk"))return;pick(+t.dataset.r,+t.dataset.c)};
+  const fit=()=>gr.style.setProperty("--cs",gr.clientWidth/puz.w+"px");fit();addEventListener("resize",fit);
+  db.collection(`games/${code}/cells`).onSnapshot(s=>{
+    const m=new Map();s.docs.forEach(d=>{const x=d.data();m.set(x.r+","+x.c,{v:x.v,by:x.by,p:x.p})});
+    cells=m;render();solved();
+  });
+  if(room)room.join(code).then(x=>{nr=x;x.onPeers(ch=>{peers=ch.peers.filter(p=>!p.isMe);render()});setPresence()}).catch(()=>{});
+  render();
+  const tick=()=>{if(!done&&puz.made){const t=Math.floor((Date.now()-puz.made)/1000);$("#timer").textContent=Math.floor(t/60)+":"+String(t%60).padStart(2,"0")}};
+  tick();setInterval(tick,1000);
+  let seen=-1,cnt=0;
+  db.collection(`games/${code}/chat`).onSnapshot(q=>{
+    const a=q.docs.map(d=>d.data()).sort((x,y)=>x.t-y.t).slice(-60),m=$("#msgs");m.textContent="";
+    a.forEach(x=>{const d=document.createElement("div"),b=document.createElement("b");b.style.color=PAL[(+x.k||0)%8];b.textContent=x.n+": ";d.append(b,document.createTextNode(x.text));m.append(d)});
+    m.scrollTop=m.scrollHeight;cnt=a.length;if(seen<0)seen=cnt;
+    if(!$("#chat").hidden)seen=cnt;$("#dot").hidden=cnt<=seen;
+  });
+  $("#chatb").onclick=()=>{const c=$("#chat");c.hidden=!c.hidden;seen=cnt;$("#dot").hidden=true;if(!c.hidden)$("#ci").focus()};
+  $("#cf").onsubmit=e=>{e.preventDefault();const text=$("#ci").value.trim();if(!text)return;$("#ci").value="";
+    db.doc(`games/${code}/chat/${Date.now()}_${myId}`).set({n:$("#name").value.trim(),k:myColor,t:Date.now(),text}).catch(()=>{})};
+}
+function setPresence(){if(nr&&puz)nr.presence({n:$("#name").value||"Player",k:myColor,r:sel.r,c:sel.c}).catch(()=>{})}
+function pick(r,c){
+  if(sel.r===r&&sel.c===c)dir=dir==="A"?"D":"A";else{sel={r,c};fixDir()}
+  after();$("#kb").focus();
+}
+function after(){render();setPresence()}
+function render(){
+  if(!puz||!started)return;
+  const cur=word(sel.r,sel.c,dir),inW=new Set(cur.map(x=>x.join(",")));
+  const pm=new Map();
+  peers.forEach(p=>{const q=p.presence||{};if(typeof q.r==="number")pm.set(q.r+","+q.c,PAL[(+q.k||0)%8])});
+  for(let r=0;r<puz.h;r++)for(let c=0;c<puz.w;c++){
+    if(bl(r,c))continue;
+    const k=r+","+c,e=els[r*puz.w+c],v=cells.get(k),L=e.lastChild;
+    const bd=wrong.has(k)||(auto&&hasSol&&v&&v.v&&puz.g[r][c]!==v.v);
+    L.textContent=v?v.v:"";L.style.color=bd?"#e11d48":(v&&v.v?PAL[(+v.by||0)%8]:"");
+    L.style.opacity=v&&v.p?.55:1;L.style.fontStyle=v&&v.p?"italic":"";
+    const isSel=sel.r===r&&sel.c===c;
+    e.classList.toggle("sel",isSel);e.classList.toggle("word",!isSel&&inW.has(k));e.classList.toggle("bad",bd);
+    const pc=pm.get(k);e.style.boxShadow=pc?`inset 0 0 0 3px ${pc}`:"";
+  }
+  const st=cur[0],n=nums.get(st[0]+","+st[1]);
+  $("#clueText").textContent=n+(dir==="A"?" Across: ":" Down: ")+((dir==="A"?mA:mD)[n]||"");
+  for(const k in clEl){
+    const d=k[0],m=+k.slice(1),p=rev.get(m);if(!p)continue;
+    clEl[k].classList.toggle("cur",d===dir&&m===n);
+    clEl[k].classList.toggle("done",word(p[0],p[1],d).every(x=>!empty(x[0],x[1])));
+  }
+  const ch=$("#chips");ch.textContent="";
+  const chip=(name,k,me)=>{
+    const d=document.createElement("div");d.className="chip";
+    const s=document.createElement("s");s.style.background=PAL[k%8];
+    const t=document.createElement("span");t.textContent=name+(me?" (you)":"");
+    d.append(s,t);
+    ch.append(d);
+  };
+  chip($("#name").value||"Player",myColor,true);
+  peers.forEach(p=>{const q=p.presence||{};chip(String(q.n||"Player").slice(0,14),+q.k||0,false)});
+}
+function put(v,p){
+  const k=sel.r+","+sel.c;cells.set(k,{v,by:myColor,p:p?1:0});wrong.delete(k);
+  db.doc(`games/${code}/cells/${sel.r}_${sel.c}`).set({r:sel.r,c:sel.c,v,by:myColor,p:p?1:0}).catch(()=>{$("#gmsg").textContent="Couldn’t save that letter. Check your connection."});
+}
+function step(n){
+  const cur=word(sel.r,sel.c,dir),i=cur.findIndex(x=>x[0]===sel.r&&x[1]===sel.c),j=i+n;
+  if(j>=0&&j<cur.length)sel={r:cur[j][0],c:cur[j][1]};
+}
+function goClue(d,n){const p=rev.get(n);if(!p)return;sel={r:p[0],c:p[1]};dir=d;after()}
+function stepClue(n){
+  const all=[...puz.A.map(x=>["A",x.n]),...puz.D.map(x=>["D",x.n])];
+  const st=word(sel.r,sel.c,dir)[0],cn=nums.get(st[0]+","+st[1]);
+  let i=all.findIndex(x=>x[0]===dir&&x[1]===cn);i=(i+n+all.length)%all.length;
+  goClue(all[i][0],all[i][1]);
+}
+const empty=(r,c)=>{const v=cells.get(r+","+c);return!v||!v.v};
+function advance(){
+  const cur=word(sel.r,sel.c,dir),i=cur.findIndex(x=>x[0]===sel.r&&x[1]===sel.c);
+  const n=cur.slice(i+1).find(x=>empty(x[0],x[1]))||cur.find(x=>empty(x[0],x[1]));
+  if(n){sel={r:n[0],c:n[1]};return}
+  stepClue(1);const f=word(sel.r,sel.c,dir).find(x=>empty(x[0],x[1]));if(f)sel={r:f[0],c:f[1]};
+}
+function typeL(ch){put(ch,pen);advance();after();solved()}
+function back(){
+  const v=cells.get(sel.r+","+sel.c);
+  if(v&&v.v)put("");else{step(-1);put("")}
+  after();
+}
+function arrow(dr,dc){
+  const d=dr?"D":"A";if(dir!==d&&word(sel.r,sel.c,d).length>1){dir=d;after();return}
+  let r=sel.r+dr,c=sel.c+dc;
+  while(r>=0&&c>=0&&r<puz.h&&c<puz.w&&bl(r,c)){r+=dr;c+=dc}
+  if(r>=0&&c>=0&&r<puz.h&&c<puz.w){sel={r,c};after()}
+}
+function solved(){
+  if(!hasSol)return;let ok=true;
+  for(let r=0;r<puz.h&&ok;r++)for(let c=0;c<puz.w;c++){
+    if(bl(r,c))continue;const v=cells.get(r+","+c);
+    if(!v||v.v!==puz.g[r][c]){ok=false;break}
+  }
+  $("#win").hidden=!ok;done=ok;
+}
+document.addEventListener("keydown",e=>{
+  if(!started||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.target.tagName==="INPUT"&&e.target.id!=="kb")return;
+  const k=e.key;
+  if(/^[a-zA-Z]$/.test(k)){e.preventDefault();typeL(k.toUpperCase())}
+  else if(k==="Backspace"){e.preventDefault();back()}
+  else if(k==="ArrowLeft"){e.preventDefault();arrow(0,-1)}
+  else if(k==="ArrowRight"){e.preventDefault();arrow(0,1)}
+  else if(k==="ArrowUp"){e.preventDefault();arrow(-1,0)}
+  else if(k==="ArrowDown"){e.preventDefault();arrow(1,0)}
+  else if(k==="Tab"){e.preventDefault();stepClue(e.shiftKey?-1:1)}
+  else if(k===" "||k==="Enter"){e.preventDefault();dir=dir==="A"?"D":"A";fixDir();after()}
+});
+$("#kb").addEventListener("input",e=>{
+  const v=e.target.value.toUpperCase().replace(/[^A-Z]/g,"");e.target.value="";
+  for(const ch of v)typeL(ch);
+});
+$("#prev").onclick=()=>stepClue(-1);$("#next").onclick=()=>stepClue(1);
+$("#copy").onclick=async()=>{
+  const url=location.origin+location.pathname+"#"+code;
+  try{if(navigator.share){await navigator.share({title:puz.title,text:"Join our crossword!",url});return}
+    await navigator.clipboard.writeText(url);$("#gmsg").textContent="Link copied. Anyone who opens it joins this game."}
+  catch(e){$("#gmsg").textContent=url}
+};
+const whites=()=>{const o=[];for(let r=0;r<puz.h;r++)for(let c=0;c<puz.w;c++)if(!bl(r,c))o.push([r,c]);return o};
+function chk(list){
+  let bad=0;list.forEach(([r,c])=>{const v=cells.get(r+","+c);if(v&&v.v&&puz.g[r][c]!==v.v){wrong.add(r+","+c);bad++}});
+  $("#gmsg").textContent=bad?bad+" wrong, shown in red until you change them.":"Everything filled in there is correct.";render();
+}
+function reveal(list){const k0={...sel};for(const[r,c]of list){sel={r,c};put(puz.g[r][c],0)}sel=k0;after();solved()}
+$("#tools").onclick=()=>{$("#menu").hidden=!$("#menu").hidden};
+$("#menu").onclick=e=>{
+  const a=e.target.dataset&&e.target.dataset.a;if(!a)return;
+  if(!hasSol){$("#gmsg").textContent="This puzzle doesn’t include answers.";return}
+  const cur=word(sel.r,sel.c,dir),one=[[sel.r,sel.c]];
+  if(a==="cl")chk(one);else if(a==="cw")chk(cur);else if(a==="cp")chk(whites());
+  else if(a==="rl")reveal(one);else if(a==="rw")reveal(cur);
+  else if(a==="rp"&&confirm("Reveal the whole puzzle for everyone?"))reveal(whites());
+  $("#menu").hidden=true;
+};
+$("#auto").checked=auto;$("#auto").onchange=e=>{auto=e.target.checked;ls("xw-auto",auto?"1":"0");render()};
+$("#pencil").onclick=()=>{pen=pen?0:1;$("#pencil").classList.toggle("on",!!pen)};
+document.addEventListener("click",e=>{if(!e.target.closest("#menu,#tools"))$("#menu").hidden=true});
+function rem(){
+  let a=[];try{a=JSON.parse(ls("xw-recent")||"[]")}catch(e){}
+  a=a.filter(x=>x.c!==code);a.unshift({c:code,t:puz.title});ls("xw-recent",JSON.stringify(a.slice(0,6)));
+}
+function drawRecent(){
+  let a=[];try{a=JSON.parse(ls("xw-recent")||"[]")}catch(e){}
+  $("#recent").hidden=!a.length;const l=$("#rl");l.textContent="";
+  a.forEach(x=>{const b=document.createElement("button");b.className="alt";b.style.cssText="display:block;width:100%;text-align:left;margin:4px 0";b.textContent=x.t+" · "+x.c;b.onclick=()=>join(x.c);l.append(b)});
+}
+
+/* ---------- online archive (q726kbxun.github.io/xwords) ---------- */
+const BASE="https://q726kbxun.github.io/xwords/xwords_data_";
+async function rng(n,st,len){
+  const r=await fetch(BASE+String(n).padStart(2,"0")+".dat",{headers:{Range:`bytes=${st}-${st+len-1}`}});
+  if(!r.ok)throw Error("Couldn’t reach the puzzle archive.");
+  const b=new Uint8Array(await r.arrayBuffer());return r.status===206?b:b.slice(st,st+len);
+}
+async function gz(hdr,b){
+  const all=new Uint8Array(hdr.length+b.length);all.set(hdr);all.set(b,hdr.length);
+  const st=new Blob([all]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return JSON.parse(await new Response(st).text());
+}
+let arch=null;
+function loadArch(){
+  return arch||(arch=(async()=>{
+    const m=JSON.parse(new TextDecoder().decode(await rng(0,22,78)));
+    const hdr=await rng(m[5],m[6],m[7]);
+    return{hdr,idx:await gz(hdr,await rng(m[2],m[3],m[4]))};
+  })().catch(e=>{arch=null;throw e}));
+}
+const num=(a,b)=>a-b;
+function latest(x){
+  if(!x)return null;
+  const ys=Object.keys(x).sort(num);
+  for(let i=ys.length-1;i>=0;i--){const ms=Object.keys(x[ys[i]]).sort(num);
+    for(let j=ms.length-1;j>=0;j--){const ds=Object.keys(x[ys[i]][ms[j]]).sort(num);
+      if(ds.length)return[ys[i],ms[j],ds[ds.length-1]]}}
+  return null;
+}
+function setLatest(){
+  loadArch().then(({idx})=>{const l=latest(idx[$("#src").value]);
+    if(l)$("#dt").value=l[0]+"-"+l[1].padStart(2,"0")+"-"+l[2].padStart(2,"0")});
+}
+async function initArch(){
+  try{
+    const{idx}=await loadArch(),sl=$("#src");
+    Object.keys(idx).forEach(k=>{const o=document.createElement("option");o.textContent=k;sl.append(o)});
+    sl.value=idx["LA Times"]?"LA Times":Object.keys(idx)[0];
+    sl.onchange=setLatest;setLatest();$("#amsg").textContent="";
+  }catch(e){$("#amsg").textContent="Couldn’t reach the puzzle archive. You can still load a file."}
+}
+function fromArch(d,name){
+  if(d[5])throw Error("That puzzle type isn’t supported.");
+  const dec=t=>new DOMParser().parseFromString(String(t),"text/html").documentElement.textContent;
+  const g=d[2].map(r=>r.map(c=>c===0?"#":((c[0]||"_").toUpperCase())).join(""));
+  const A={},D={};d[3].forEach(c=>{(c[1]?D:A)[c[2]]=dec(c[0])});
+  return mk(d[0],d[1],g,(d[6]&&d[6].title)||name,null,{A,D});
+}
+async function newGame(p){
+  const L="ABCDEFGHJKLMNPQRSTUVWXYZ";let c="";for(let i=0;i<5;i++)c+=L[Math.floor(Math.random()*L.length)];
+  await db.doc("games/"+c).set({...p,made:Date.now()});join(c);
+}
+$("#fetch").onclick=async()=>{
+  const b=$("#fetch");b.disabled=true;msg("Fetching puzzle…");
+  try{
+    const{hdr,idx}=await loadArch(),src=$("#src").value,[y,m,d]=$("#dt").value.split("-");
+    const pk=(o,k)=>o&&(o[k]??o[String(+k)]);
+    const info=pk(pk(pk(idx[src],y),m),d);
+    if(!info){const l=latest(idx[src]);throw Error("That date isn’t in the archive."+(l?" The latest is "+l.join("-")+".":""))}
+    await newGame(fromArch(await gz(hdr,await rng(...info)),src+" "+$("#dt").value));
+  }catch(e){msg(e.message||"Couldn’t load that puzzle.")}
+  b.disabled=false;
+};
+</script>
+</body>
+</html>
