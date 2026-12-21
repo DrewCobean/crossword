@@ -366,7 +366,7 @@ function pick(r,c){
   if(sel.r===r&&sel.c===c)dir=dir==="A"?"D":"A";else{sel={r,c};fixDir()}
   after();focusKb();
 }
-function after(){render();setPresence()}
+function after(){$("#zoom").hidden=true;render();setPresence()}
 function render(){
   if(!puz||!started)return;
   const cur=word(sel.r,sel.c,dir),inW=new Set(cur.map(x=>x.join(",")));
@@ -403,6 +403,7 @@ function render(){
   peers.forEach(p=>{const q=p.presence||{};chip(String(q.n||"Player").slice(0,14),+q.k||0,false)});
 }
 function put(v,p){
+  if(puz.time)return;
   if(puz.paused)togglePause();
   const k=sel.r+","+sel.c;cells.set(k,{v,by:myColor,p:p?1:0});wrong.delete(k);
   db.doc(`games/${code}/cells/${sel.r}_${sel.c}`).set({r:sel.r,c:sel.c,v,by:myColor,p:p?1:0}).catch(()=>{$("#gmsg").textContent="Couldn’t save that letter. Check your connection."});
@@ -425,8 +426,9 @@ function advance(){
   if(n){sel={r:n[0],c:n[1]};return}
   stepClue(1);const f=word(sel.r,sel.c,dir).find(x=>empty(x[0],x[1]));if(f)sel={r:f[0],c:f[1]};
 }
-function typeL(ch){put(ch,pen);advance();after();solved()}
+function typeL(ch){if(puz.time)return;put(ch,pen);advance();after();solved()}
 function back(){
+  if(puz.time)return;
   const v=cells.get(sel.r+","+sel.c);
   if(v&&v.v)put("");else{step(-1);put("")}
   after();
@@ -599,6 +601,7 @@ const TOUCH=matchMedia("(pointer:coarse)").matches,lvB={};let lastCur="";
 function focusKb(){if(!TOUCH)$("#kb").focus({preventScroll:true})}
 function showPause(){$("#game").classList.toggle("paused",!!puz.paused);$("#pause").textContent=puz.paused?"▶":"⏸"}
 function togglePause(){
+  if(puz.time)return;
   const p=puz.paused?{paused:0,off:(puz.off||0)+Date.now()-puz.paused}:{paused:Date.now(),off:puz.off||0};
   Object.assign(puz,p);patch(p);showPause();
 }
@@ -647,7 +650,7 @@ function fitClue(){
   let f=big?26:17;t.style.fontSize=f+"px";
   while(f>13&&t.scrollHeight>52){f--;t.style.fontSize=f+"px"}
 }
-$("#clueText").onclick=()=>{if(!document.body.classList.contains("big"))return;$("#zoom").textContent=$("#clueText").textContent;$("#zoom").hidden=false};
+$("#clueText").onclick=()=>{if(!document.body.classList.contains("big"))return;$("#zoom").textContent=$("#clueText").textContent;$("#zoom").hidden=!$("#zoom").hidden};
 $("#zoom").onclick=()=>{$("#zoom").hidden=true};
 </script>
 </body>
