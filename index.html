@@ -110,10 +110,11 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
 .touch #chat{top:calc(52px + env(safe-area-inset-top,0px));bottom:auto;right:8px}
 #game #clue .alt{font-size:34px;line-height:1;min-width:52px;min-height:48px;padding:0;align-self:stretch;flex:none}
 #clue{height:60px;margin-bottom:10px;overflow:hidden}.touch #clue{height:56px;margin:0;padding:2px 4px}
-#clueText{line-height:1.12;cursor:zoom-in}
+#clueText{line-height:1.12}.big #clueText{cursor:zoom-in}
 #zoom{position:fixed;left:12px;right:12px;top:70px;max-width:520px;margin:auto;z-index:9;background:var(--card);border:2px solid var(--fg);border-radius:12px;padding:20px;font-size:32px;line-height:1.3;font-weight:600;box-shadow:0 8px 30px #0006}
 .big .cl{font-size:18px}.big .lr>div:first-child{font-size:21px}
 .touch #game #clue .alt{min-width:44px}
+.touch #keys button{height:42px}.touch #grid{width:min(100%,calc(100dvh - 302px))}
 </style>
 </head>
 <body>
@@ -646,7 +647,7 @@ function fitClue(){
   let f=big?26:17;t.style.fontSize=f+"px";
   while(f>13&&t.scrollHeight>52){f--;t.style.fontSize=f+"px"}
 }
-$("#clueText").onclick=()=>{$("#zoom").textContent=$("#clueText").textContent;$("#zoom").hidden=false};
+$("#clueText").onclick=()=>{if(!document.body.classList.contains("big"))return;$("#zoom").textContent=$("#clueText").textContent;$("#zoom").hidden=false};
 $("#zoom").onclick=()=>{$("#zoom").hidden=true};
 </script>
 </body>
