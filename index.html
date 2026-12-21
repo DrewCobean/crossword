@@ -109,9 +109,9 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
 .touch #chatb{position:relative;inset:auto;width:auto;height:auto;padding:4px 8px;background:none;box-shadow:none;border-radius:6px}
 .touch #chat{top:calc(52px + env(safe-area-inset-top,0px));bottom:auto;right:8px}
 #game #clue .alt{font-size:34px;line-height:1;min-width:52px;min-height:48px;padding:0;align-self:stretch;flex:none}
-#clue{height:72px;margin-bottom:10px;overflow:hidden}.touch #clue{height:72px;margin:0;padding:2px 4px}
-#clueText{line-height:1.2}#clueText.long{font-size:15px}
-.big #clueText{font-size:23px;line-height:1.15}.big #clueText.long{font-size:18px}
+#clue{height:60px;margin-bottom:10px;overflow:hidden}.touch #clue{height:56px;margin:0;padding:2px 4px}
+#clueText{line-height:1.12;cursor:zoom-in}
+#zoom{position:fixed;left:12px;right:12px;top:70px;max-width:520px;margin:auto;z-index:9;background:var(--card);border:2px solid var(--fg);border-radius:12px;padding:20px;font-size:32px;line-height:1.3;font-weight:600;box-shadow:0 8px 30px #0006}
 .big .cl{font-size:18px}.big .lr>div:first-child{font-size:21px}
 .touch #game #clue .alt{min-width:44px}
 </style>
@@ -166,6 +166,7 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
   <div id="win" hidden><p id="wt"></p><button id="ws">Share result</button> <button class="alt" id="wx">Close</button></div>
   <div id="grid"></div>
   <div id="lv" hidden></div>
+  <div id="zoom" hidden></div>
   <div id="dock" hidden><div id="keys"></div></div>
   <p id="gmsg" class="mute"></p>
   <button class="fab" id="chatb" aria-label="Chat">💬<u id="dot" hidden></u></button>
@@ -388,7 +389,7 @@ function render(){
     clEl[k].classList.toggle("done",word(p[0],p[1],d).every(x=>!empty(x[0],x[1])));
   }
   drawList(n);
-  $("#clueText").classList.toggle("long",$("#clueText").textContent.length>(document.body.classList.contains("big")?44:80));
+  fitClue();
   const ch=$("#chips");ch.textContent="";
   const chip=(name,k,me)=>{
     const d=document.createElement("div");d.className="chip";
@@ -399,7 +400,6 @@ function render(){
   };
   chip($("#name").value||"Player",myColor,true);
   peers.forEach(p=>{const q=p.presence||{};chip(String(q.n||"Player").slice(0,14),+q.k||0,false)});
-  fitBoard();
 }
 function put(v,p){
   if(puz.paused)togglePause();
@@ -637,16 +637,17 @@ if(TOUCH){
   });
 }
 function setBig(v){document.body.classList.toggle("big",v);$("#big").checked=v;ls("xw-big",v?"1":"");render()}
-/* phones: size the board to the space above the keyboard, with a gap before the clue */
-function fitBoard(){
-  const g=$("#grid");if(!TOUCH||!started||g.hidden)return;
-  const room=$("#dock").getBoundingClientRect().top-g.getBoundingClientRect().top-14;
-  g.style.width=Math.min(g.parentElement.clientWidth-6,Math.max(260,room*puz.w/puz.h))+"px";
-  g.style.setProperty("--cs",g.clientWidth/puz.w+"px");
-}
-addEventListener("resize",()=>requestAnimationFrame(fitBoard));
+
 $("#big").onchange=e=>setBig(e.target.checked);
 setBig(!!ls("xw-big"));
+function fitClue(){
+  const t=$("#clueText"),big=document.body.classList.contains("big");
+  if(big)t.textContent=t.textContent.replace(/^(\d+) (A|D)(?:cross|own):/,"$1$2");
+  let f=big?26:17;t.style.fontSize=f+"px";
+  while(f>13&&t.scrollHeight>52){f--;t.style.fontSize=f+"px"}
+}
+$("#clueText").onclick=()=>{$("#zoom").textContent=$("#clueText").textContent;$("#zoom").hidden=false};
+$("#zoom").onclick=()=>{$("#zoom").hidden=true};
 </script>
 </body>
 </html>
