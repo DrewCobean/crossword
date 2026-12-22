@@ -637,18 +637,19 @@ function loadArch(){
 const num=(a,b)=>a-b;
 function latest(x){
   if(!x)return null;
-  const ys=Object.keys(x).sort(num);
-  for(let i=ys.length-1;i>=0;i--){const ms=Object.keys(x[ys[i]]).sort(num);
-    for(let j=ms.length-1;j>=0;j--){const ds=Object.keys(x[ys[i]][ms[j]]).sort(num);
-      if(ds.length)return[ys[i],ms[j],ds[ds.length-1]]}}
+  for(const y of keys(x,/^\d{4}$/).reverse())for(const m of months(x,y).reverse())return[y,m,days(x,y,m).pop()];
   return null;
 }
 const p2=x=>String(x).padStart(2,"0");
+const keys=(o,re)=>Object.keys(o).filter(k=>re.test(k)).sort(num);
+const real=(y,m,d)=>{const t=new Date(+y,m-1,+d);return t.getMonth()===m-1&&t.getDate()===+d};
+const days=(x,y,m)=>keys(x[y][m],/^\d{1,2}$/).filter(d=>real(y,m,d));
+const months=(x,y)=>keys(x[y],/^\d{1,2}$/).filter(m=>days(x,y,m).length);
 function setLatest(){
   loadArch().then(({idx})=>{
     const x=idx[$("#src").value],mo=$("#mo");mo.textContent="";
-    Object.keys(x).sort(num).reverse().forEach(y=>Object.keys(x[y]).sort(num).reverse().forEach(m=>{
-      if(Object.keys(x[y][m]).length)mo.append(new Option(new Date(y,m-1,1).toLocaleDateString("en",{month:"long",year:"numeric"}),y+"-"+m));
+    keys(x,/^\d{4}$/).reverse().forEach(y=>months(x,y).reverse().forEach(m=>{
+      mo.append(new Option(new Date(y,m-1,1).toLocaleDateString("en",{month:"long",year:"numeric"}),y+"-"+m));
     }));
     setDays();
   });
@@ -656,7 +657,7 @@ function setLatest(){
 function setDays(){
   loadArch().then(({idx})=>{
     const src=$("#src").value,[y,m]=$("#mo").value.split("-"),dt=$("#dt"),keep=dt.value;dt.textContent="";
-    Object.keys(idx[src][y][m]).sort(num).reverse().forEach(d=>{
+    days(idx[src],y,m).reverse().forEach(d=>{
       const v=y+"-"+p2(m)+"-"+p2(d),done=games.some(g=>g.src===src+" "+v||g.title===src+" "+v);
       dt.append(new Option(new Date(y,m-1,d).toLocaleDateString("en",{weekday:"short",month:"short",day:"numeric"})+(done?" ✓":""),v));
     });
@@ -668,7 +669,9 @@ $("#mo").onchange=setDays;
 async function initArch(){
   try{
     const{idx}=await loadArch(),sl=$("#src");
-    Object.keys(idx).forEach(k=>{const o=document.createElement("option");o.textContent=k;sl.append(o)});
+    // sources with real dates only, the most recently updated first
+    const newest=k=>{const l=latest(idx[k]);return l?l[0]+"-"+p2(l[1])+"-"+p2(l[2]):""};
+    Object.keys(idx).filter(newest).sort((a,b)=>newest(b).localeCompare(newest(a))||a.localeCompare(b)).forEach(k=>sl.append(new Option(k,k)));
     sl.value=idx["LA Times"]?"LA Times":Object.keys(idx)[0];
     sl.onchange=setLatest;setLatest();$("#amsg").textContent="";
   }catch(e){$("#amsg").textContent="Couldn’t reach the puzzle archive. You can still load a file."}
