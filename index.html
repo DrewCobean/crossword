@@ -95,7 +95,7 @@ input[type=text],select,input[type=date]{border-radius:6px}
 #grid,.bx{--card:#fdf8ec;--line:#b8b1a2;--ink:#121212;--word:#a7d8ff;--sel:#ffda00;--fg:#121212;color:#121212}
 html,body{overflow-x:hidden;overscroll-behavior:none}
 .touch #pencil{display:none}
-@media (max-width:899px){.touch details{display:none}}
+@media (max-width:899px){.touch #game>details{display:none}}
 body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulation}
 .touch.playing h1,.touch #game>.row:first-child>div:first-child{display:none}
 .touch.playing main{padding:2px 3px 0}
@@ -119,6 +119,7 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
 #fin,#stats{font-size:14px;color:var(--mute)}
 #wrap{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px;color:#fff;cursor:pointer}
 #wrap h2{font:800 46px/1.15 "Playfair Display",Georgia,serif;margin:0 0 14px}#wrap p{font-size:21px;margin:0 0 30px}#wrap small{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom,0px));opacity:.8}#wrap button{background:#fff;color:#111}
+.cell.ref{background:#dfcdf7}.cl .ref,.lr.ref{background:color-mix(in srgb,#9b6ee8 30%,transparent)}
 </style>
 </head>
 <body>
@@ -143,7 +144,7 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
       <label class="btn" for="file">Choose puzzle file</label>
       <input type="file" id="file" accept=".puz,.ipuz,.json" hidden>
       <p class="mute" style="margin-top:16px">Or pick one from the online archive</p>
-      <div class="row"><select id="src"></select><input type="date" id="dt"><button id="fetch">Load</button></div>
+      <div class="row"><select id="src"></select><select id="mo" aria-label="Month"></select><select id="dt" aria-label="Date"></select><button id="fetch">Load</button></div>
       <p class="mute" id="amsg">Loading puzzle list…</p>
     </div>
     <div class="card">
@@ -368,6 +369,15 @@ function start(){
   $("#cf").onsubmit=e=>{e.preventDefault();const text=$("#ci").value.trim();if(!text)return;$("#ci").value="";
     db.doc(`games/${code}/chat/${Date.now()}_${myId}`).set({n:$("#name").value.trim(),k:myColor,t:Date.now(),text}).catch(()=>{})};
 }
+let curRefs=[];
+function refsOf(w){
+  const n=nums.get(w[0][0]+","+w[0][1]),text=(dir==="A"?mA:mD)[n]||"",out=[];
+  for(const m of text.matchAll(/((?:\d+\s*-?\s*(?:,\s*(?:and\s+)?|and\s+|&\s*|or\s+)?)+)(Across|Down)/gi)){
+    const d=m[2][0].toUpperCase();
+    for(const num of m[1].match(/\d+/g))if((d==="A"?mA:mD)[+num]!==undefined)out.push(d+(+num));
+  }
+  return out;
+}
 function setPresence(){if(nr&&puz)nr.presence({n:$("#name").value||"Player",k:myColor,r:sel.r,c:sel.c}).catch(()=>{})}
 function pick(r,c){
   if(sel.r===r&&sel.c===c)dir=dir==="A"?"D":"A";else{sel={r,c};fixDir()}
@@ -377,6 +387,8 @@ function after(){$("#zoom").hidden=true;render();setPresence()}
 function render(){
   if(!puz||!started)return;
   const cur=word(sel.r,sel.c,dir),inW=new Set(cur.map(x=>x.join(",")));
+  curRefs=refsOf(cur);
+  const rf=new Set(curRefs.flatMap(key=>{const p=rev.get(+key.slice(1));return word(p[0],p[1],key[0]).map(x=>x.join(","))}));
   const pm=new Map();
   peers.forEach(p=>{const q=p.presence||{};if(typeof q.r==="number")pm.set(q.r+","+q.c,PAL[(+q.k||0)%8])});
   for(let r=0;r<puz.h;r++)for(let c=0;c<puz.w;c++){
@@ -386,14 +398,14 @@ function render(){
     L.textContent=v?v.v:"";L.style.color=bd?"#e11d48":"";
     
     const isSel=sel.r===r&&sel.c===c;
-    e.classList.toggle("sel",isSel);e.classList.toggle("word",!isSel&&inW.has(k));e.classList.toggle("bad",bd);
+    e.classList.toggle("sel",isSel);e.classList.toggle("word",!isSel&&inW.has(k));e.classList.toggle("ref",!isSel&&!inW.has(k)&&rf.has(k));e.classList.toggle("bad",bd);
     const pc=pm.get(k)||(isSel?PAL[myColor]:"");e.style.boxShadow=pc?`inset 0 0 0 3px ${pc}`:"";
   }
   const st=cur[0],n=nums.get(st[0]+","+st[1]);
   $("#clueText").textContent=n+(dir==="A"?" Across: ":" Down: ")+((dir==="A"?mA:mD)[n]||"");
   for(const k in clEl){
     const d=k[0],m=+k.slice(1),p=rev.get(m);if(!p)continue;
-    clEl[k].classList.toggle("cur",d===dir&&m===n);
+    clEl[k].classList.toggle("cur",d===dir&&m===n);clEl[k].classList.toggle("ref",curRefs.includes(k));
     clEl[k].classList.toggle("done",word(p[0],p[1],d).every(x=>!empty(x[0],x[1])));
   }
   drawList(n);
@@ -567,7 +579,7 @@ function drawHome(){
   if(!t.textContent)el("p","Stats appear after your first finished puzzle.",t);
   const now=new Date();// Wrapped starts with the 2027 edition
   $("#wrapb").hidden=!((now.getMonth()===11&&now.getDate()>=21&&now.getFullYear()>=2027)||(now.getMonth()===0&&now.getFullYear()>=2028));
-  note();
+  if($("#mo").value)setDays();
 }
 function note(){
   const src=$("#src").value;if(!src)return;const t=src+" "+$("#dt").value;
@@ -631,10 +643,28 @@ function latest(x){
       if(ds.length)return[ys[i],ms[j],ds[ds.length-1]]}}
   return null;
 }
+const p2=x=>String(x).padStart(2,"0");
 function setLatest(){
-  loadArch().then(({idx})=>{const l=latest(idx[$("#src").value]);
-    if(l)$("#dt").value=l[0]+"-"+l[1].padStart(2,"0")+"-"+l[2].padStart(2,"0");note()});
+  loadArch().then(({idx})=>{
+    const x=idx[$("#src").value],mo=$("#mo");mo.textContent="";
+    Object.keys(x).sort(num).reverse().forEach(y=>Object.keys(x[y]).sort(num).reverse().forEach(m=>{
+      if(Object.keys(x[y][m]).length)mo.append(new Option(new Date(y,m-1,1).toLocaleDateString("en",{month:"long",year:"numeric"}),y+"-"+m));
+    }));
+    setDays();
+  });
 }
+function setDays(){
+  loadArch().then(({idx})=>{
+    const src=$("#src").value,[y,m]=$("#mo").value.split("-"),dt=$("#dt"),keep=dt.value;dt.textContent="";
+    Object.keys(idx[src][y][m]).sort(num).reverse().forEach(d=>{
+      const v=y+"-"+p2(m)+"-"+p2(d),done=games.some(g=>g.src===src+" "+v||g.title===src+" "+v);
+      dt.append(new Option(new Date(y,m-1,d).toLocaleDateString("en",{weekday:"short",month:"short",day:"numeric"})+(done?" ✓":""),v));
+    });
+    if([...dt.options].some(o=>o.value===keep))dt.value=keep;
+    note();
+  });
+}
+$("#mo").onchange=setDays;
 async function initArch(){
   try{
     const{idx}=await loadArch(),sl=$("#src");
@@ -694,7 +724,7 @@ function buildList(){
 }
 function drawList(n){
   if($("#lv").hidden)return;
-  for(const k in lvB){const o=lvB[k],cur=k===dir+n;o.row.classList.toggle("cur",cur);
+  for(const k in lvB){const o=lvB[k],cur=k===dir+n;o.row.classList.toggle("cur",cur);o.row.classList.toggle("ref",curRefs.includes(k));
     o.spans.forEach(([b,r,c])=>{const l=els[r*puz.w+c].lastChild;b.textContent=l.textContent;b.style.cssText=l.style.cssText;b.className=cur&&r===sel.r&&c===sel.c?"sel":""})}
   if(lastCur!==dir+n){lastCur=dir+n;if(lvB[lastCur])lvB[lastCur].row.scrollIntoView({block:"nearest",behavior:"smooth"})}
 }
@@ -703,7 +733,7 @@ function setView(v){
   ls("xw-view",v?"1":"");lastCur="";render();if(!v)dispatchEvent(new Event("resize"));
 }
 $("#view").onclick=()=>setView($("#lv").hidden);
-if(matchMedia("(min-width:900px)").matches)$("details").open=true;
+if(matchMedia("(min-width:900px)").matches)$("#game>details").open=true;
 if(TOUCH){
   document.body.classList.add("touch");
   const bar=$("#game>.row:first-child>.row");bar.prepend($("#timer"));bar.prepend($("#homeb"));bar.append($("#chatb"));$("#dock").hidden=false;$("#dock").prepend($("#clue"));
