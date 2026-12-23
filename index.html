@@ -100,7 +100,8 @@ html,body{overflow-x:hidden;overscroll-behavior:none}
 .touch #pencil{display:none}
 @media (max-width:899px){.touch #game>details{display:none}}
 body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulation}
-.touch.playing h1,.touch #game>.row:first-child>div:first-child{display:none}
+.touch #game>.row:first-child>div:first-child{display:none}
+.touch.playing h1{display:none}
 .touch.playing main{padding:2px 3px 0}
 .touch #game>.row:first-child>.row{width:100%;justify-content:space-between;flex-wrap:nowrap;gap:0}
 .touch #timer{font-variant-numeric:tabular-nums;font-weight:600}
@@ -128,10 +129,9 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
 </head>
 <body>
 <main>
-<h1>Family Crossword</h1>
+<h1><a id="title-home" href="./" style="color:inherit;text-decoration:none">Family Crossword</a></h1>
 
 <section id="home">
-  <p class="mute">Solve together in real time. Everyone plays at once, with no player limit.</p>
   <div class="card" id="prof">
     <p><b>Who’s playing?</b></p>
     <input type="text" id="name" maxlength="14" placeholder="Your name" autocomplete="off">
@@ -601,6 +601,7 @@ function note(){
 }
 $("#dt").addEventListener("change",note);$("#src").addEventListener("change",note);
 $("#homeb").onclick=()=>{location.href=location.pathname};
+$("#title-home").onclick=e=>{e.preventDefault();location.href=location.pathname};
 $("#wrapb").onclick=()=>{
   const now=new Date(),year=now.getMonth()===0?now.getFullYear()-1:now.getFullYear();
   const list=games.filter(g=>g.time&&new Date(g.solvedAt||g.made).getFullYear()===year);
