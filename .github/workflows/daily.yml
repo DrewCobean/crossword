@@ -1,0 +1,40 @@
+name: Daily LA Times puzzle
+on:
+  schedule:
+    - cron: "15 10 * * *"   # early morning Eastern
+  workflow_dispatch:        # adds a "Run workflow" button
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install xword-dl
+      - name: Fetch the last 7 days and save to Firestore
+        env:
+          TZ: America/Toronto
+        run: |
+          cat > fetch.py <<'PY'
+          import base64, datetime, glob, json, os, subprocess, tempfile, urllib.request
+          BASE = "https://firestore.googleapis.com/v1/projects/crossword-fd3b0/databases/(default)/documents/daily/"
+          KEY = "AIzaSyA78Oq99dB1qiENtJCh3wftpbcHfrXF2Bk"
+          saved = 0
+          for back in range(7):
+              day = datetime.date.today() - datetime.timedelta(days=back)
+              with tempfile.TemporaryDirectory() as tmp:
+                  subprocess.run(["xword-dl", "lat", "--date", f"{day.month}/{day.day}/{day:%y}"], cwd=tmp)
+                  files = glob.glob(os.path.join(tmp, "*.puz"))
+                  if not files:
+                      print("No puzzle for", day)
+                      continue
+                  data = base64.b64encode(open(files[0], "rb").read()).decode()
+              body = json.dumps({"fields": {"puz": {"stringValue": data}}}).encode()
+              req = urllib.request.Request(f"{BASE}{day}?key={KEY}", body, {"Content-Type": "application/json"}, method="PATCH")
+              urllib.request.urlopen(req)
+              print("Saved", day)
+              saved += 1
+          if not saved:
+              raise SystemExit("Nothing was saved")
+          PY
+          python fetch.py
