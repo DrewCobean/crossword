@@ -123,6 +123,7 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
 #wrap{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:32px;color:#fff;cursor:pointer}
 #wrap h2{font:800 46px/1.15 "Playfair Display",Georgia,serif;margin:0 0 14px}#wrap p{font-size:21px;margin:0 0 30px}#wrap small{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom,0px));opacity:.8}#wrap button{background:#fff;color:#111}
 .cell.ref{background:#dfcdf7}.cl .ref,.lr.ref{background:color-mix(in srgb,#9b6ee8 30%,transparent)}
+.cell.circ::after{content:"";position:absolute;inset:1px;border:1px solid #555;border-radius:50%;pointer-events:none}.cell.shade:not(.sel):not(.word){background:#d8d3c6}
 </style>
 </head>
 <body>
@@ -155,7 +156,7 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
       <div class="row"><input type="text" id="join" maxlength="5" placeholder="Code" size="8" autocapitalize="characters" autocomplete="off"><button id="go">Join</button></div>
     </div>
     <details id="fin"><summary>Finished puzzles</summary><div id="fl"></div></details>
-    <details id="stats"><summary>Stats</summary><div id="st"></div></details>
+    <details id="stats" hidden><summary>Stats</summary><div id="st"></div></details>
     <button id="wrapb" hidden>🎁 Crosswords Wrapped</button>
   </div>
   <p id="msg" class="mute"></p>
@@ -246,7 +247,9 @@ function parsePuz(buf){
   const sol=rd(0x34,0x34+w*h);let p=0x34+2*w*h;const s=[];
   for(let i=0;i<3+n;i++){let e=p;while(e<b.length&&b[e])e++;s.push(rd(p,e));p=e+1}
   const g=[];for(let r=0;r<h;r++)g.push(sol.slice(r*w,r*w+w).replace(/\./g,"#").toUpperCase());
-  return mk(w,h,g,s[0],s.slice(3),null);
+  let q=p;while(q<b.length&&b[q])q++;q++;const ci=[];
+  while(q+8<=b.length){const len=dv.getUint16(q+4,true);if(rd(q,q+4)==="GEXT")for(let i=0;i<len;i++)if(b[q+8+i]&128)ci.push(i);q+=9+len}
+  return{...mk(w,h,g,s[0],s.slice(3),null),ci};
 }
 function parseIpuz(j){
   const P=j.puzzle,h=P.length,w=P[0].length,blk=j.block||"#",S=j.solution;
@@ -258,7 +261,8 @@ function parseIpuz(j){
   }).join(""));
   const cl=k=>{const o={};for(const x of(j.clues[k]||j.clues[k.toLowerCase()]||[])){
     const n=Array.isArray(x)?x[0]:x.number,t=Array.isArray(x)?x[1]:x.clue;o[n]=String(t)}return o};
-  return mk(w,h,g,j.title,null,{A:cl("Across"),D:cl("Down")});
+  const ci=P.flat().flatMap((x,i)=>x&&x.style&&x.style.shapebg==="circle"?[i]:[]);
+  return{...mk(w,h,g,j.title,null,{A:cl("Across"),D:cl("Down")}),ci};
 }
 
 /* ---------- home actions ---------- */
@@ -345,6 +349,7 @@ function start(){
     }
     els.push(d);gr.append(d);
   }
+  (puz.ci||[]).forEach(i=>els[i].classList.add("circ"));(puz.sh||[]).forEach(i=>els[i].classList.add("shade"));
   outer:for(let r=0;r<puz.h;r++)for(let c=0;c<puz.w;c++)if(!bl(r,c)){sel={r,c};break outer}
   fixDir();
   const lst=(id,arr,d)=>{arr.forEach(x=>{const e=document.createElement("div");e.textContent=x.n+". "+x.t;e.onclick=()=>{goClue(d,x.n);window.scrollTo({top:0,behavior:"smooth"})};clEl[d+x.n]=e;$(id).append(e)})};
@@ -397,7 +402,7 @@ function render(){
   for(let r=0;r<puz.h;r++)for(let c=0;c<puz.w;c++){
     if(bl(r,c))continue;
     const k=r+","+c,e=els[r*puz.w+c],v=cells.get(k),L=e.lastChild;
-    const bd=wrong.has(k)||((auto||puz.auto)&&hasSol&&v&&v.v&&puz.g[r][c]!==v.v);
+    const bd=isBad(r,c);
     L.textContent=v?v.v:"";L.style.color=bd?"#e11d48":"";
     
     const isSel=sel.r===r&&sel.c===c;
@@ -435,18 +440,24 @@ function step(n){
   if(j>=0&&j<cur.length)sel={r:cur[j][0],c:cur[j][1]};
 }
 function goClue(d,n){const p=rev.get(n);if(!p)return;sel={r:p[0],c:p[1]};dir=d;after()}
+function isBad(r,c){const v=cells.get(r+","+c);return!!(hasSol&&v&&v.v&&v.v!==puz.g[r][c]&&(wrong.has(r+","+c)||auto||puz.auto))}
 function stepClue(n){
-  const all=[...puz.A.map(x=>["A",x.n]),...puz.D.map(x=>["D",x.n])];
+  const all=[...puz.A.map(x=>["A",x.n]),...puz.D.map(x=>["D",x.n])],len=all.length;
   const st=word(sel.r,sel.c,dir)[0],cn=nums.get(st[0]+","+st[1]);
-  let i=all.findIndex(x=>x[0]===dir&&x[1]===cn);i=(i+n+all.length)%all.length;
-  goClue(all[i][0],all[i][1]);
+  const i=all.findIndex(x=>x[0]===dir&&x[1]===cn);
+  for(let k=1;k<=len;k++){
+    const[d,num]=all[(((i+n*k)%len)+len)%len],p=rev.get(num);
+    const t=word(p[0],p[1],d).find(([r,c])=>empty(r,c)||isBad(r,c));
+    if(t){sel={r:t[0],c:t[1]};dir=d;after();return}
+  }
+  const a=all[(i+n+len)%len];goClue(a[0],a[1]);
 }
 const empty=(r,c)=>{const v=cells.get(r+","+c);return!v||!v.v};
 function advance(){
   const cur=word(sel.r,sel.c,dir),i=cur.findIndex(x=>x[0]===sel.r&&x[1]===sel.c);
   const n=cur.slice(i+1).find(x=>empty(x[0],x[1]))||cur.find(x=>empty(x[0],x[1]));
   if(n){sel={r:n[0],c:n[1]};return}
-  stepClue(1);const f=word(sel.r,sel.c,dir).find(x=>empty(x[0],x[1]));if(f)sel={r:f[0],c:f[1]};
+  stepClue(1);
 }
 function typeL(ch){if(puz.time)return;put(ch,pen);advance();after();solved()}
 function back(){
@@ -630,11 +641,21 @@ async function gz(hdr,b){
   return JSON.parse(await new Response(st).text());
 }
 let arch=null;
+/* LA Times puzzles saved each day by the GitHub workflow */
+async function addDaily(idx){
+  const q=await getDocs(collection(fs,"daily")),key=(o,v)=>Object.keys(o).find(k=>+k===+v)??v;
+  q.docs.forEach(x=>{
+    const[y,m,d]=x.id.split("-"),la=idx["LA Times"]??={},yy=la[key(la,y)]??={},mm=yy[key(yy,m)]??={};
+    mm[key(mm,d)]??={daily:x.data().puz};
+  });
+}
 function loadArch(){
   return arch||(arch=(async()=>{
     const m=JSON.parse(new TextDecoder().decode(await rng(0,22,78)));
     const hdr=await rng(m[5],m[6],m[7]);
-    return{hdr,idx:await gz(hdr,await rng(m[2],m[3],m[4]))};
+    const idx=await gz(hdr,await rng(m[2],m[3],m[4]));
+    try{await addDaily(idx)}catch(e){}
+    return{hdr,idx};
   })().catch(e=>{arch=null;throw e}));
 }
 const num=(a,b)=>a-b;
@@ -684,7 +705,8 @@ function fromArch(d,name){
   const dec=t=>new DOMParser().parseFromString(String(t),"text/html").documentElement.textContent;
   const g=d[2].map(r=>r.map(c=>c===0?"#":((c[0]||"_").toUpperCase())).join(""));
   const A={},D={};d[3].forEach(c=>{(c[1]?D:A)[c[2]]=dec(c[0])});
-  return mk(d[0],d[1],g,(d[6]&&d[6].title)||name,null,{A,D});
+  const fl=(d[6]&&d[6].flags)||[],mark=f=>fl.filter(x=>String(x[2]).split(",").includes(f)).map(x=>x[1]*d[0]+x[0]);
+  return{...mk(d[0],d[1],g,(d[6]&&d[6].title)||name,null,{A,D}),ci:mark("circle"),sh:mark("shaded")};
 }
 async function newGame(p){
   const h=hs(p),old=games.find(x=>hs(x)===h);
@@ -700,7 +722,8 @@ $("#fetch").onclick=async()=>{
     const info=pk(pk(pk(idx[src],y),m),d);
     if(!info){const l=latest(idx[src]);throw Error("That date isn’t in the archive."+(l?" The latest is "+l.join("-")+".":""))}
     const tag=src+" "+$("#dt").value;
-    await newGame({...fromArch(await gz(hdr,await rng(...info)),tag),src:tag});
+    const p=info.daily?{...parsePuz(Uint8Array.from(atob(info.daily),c=>c.charCodeAt(0)).buffer),title:tag}:fromArch(await gz(hdr,await rng(...info)),tag);
+    await newGame({...p,src:tag});
   }catch(e){msg(e.message||"Couldn’t load that puzzle.")}
   b.disabled=false;
 };
