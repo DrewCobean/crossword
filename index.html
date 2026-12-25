@@ -127,6 +127,11 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
 .cell.circ::after{content:"";position:absolute;inset:1px;border:1px solid #555;border-radius:50%;pointer-events:none}.cell.shade:not(.sel):not(.word){background:#d8d3c6}
 @media (min-width:700px){#game{grid-template-columns:minmax(0,1.6fr) minmax(220px,1fr);column-gap:14px}#game>details .cl{grid-template-columns:1fr}
 .touch.playing main{padding:4px 12px 0}.touch #game>details{max-height:calc(100dvh - 300px)}}
+#gw{position:relative}
+.zoom #gw:has(#grid:not([hidden])){width:min(100%,560px);margin:2px auto;overflow:auto;overscroll-behavior:contain}
+.zoom.touch #gw:has(#grid:not([hidden])){width:min(100%,calc(100dvh - 302px))}
+.zoom #gw #grid{width:180%;max-width:none;min-width:0;margin:0}
+.zoom #grid .cell b{font-weight:800}
 </style>
 </head>
 <body>
@@ -175,6 +180,7 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
         <button data-a="rl">Reveal letter</button><button data-a="rw">Reveal word</button><button data-a="rp">Reveal puzzle</button>
         <label><input type="checkbox" id="auto"> Autocheck</label>
         <label><input type="checkbox" id="big"> Bigger text</label>
+        <label><input type="checkbox" id="zg"> Zoom grid</label>
       </div></div>
   </div>
   <div class="chips" id="chips"></div>
@@ -367,7 +373,7 @@ function start(){
   render();
   const tick=()=>{if(puz.made)$("#timer").textContent=fmt(puz.time||elapsed())};
   tick();setInterval(tick,1000);buildList();showPause();setView(!!ls("xw-view"));
-  shared();beat();setInterval(beat,15000);document.addEventListener("visibilitychange",beat);
+  shared();zoomFollow();beat();setInterval(beat,15000);document.addEventListener("visibilitychange",beat);
   let seen=-1,cnt=0;
   db.collection(`games/${code}/chat`).onSnapshot(q=>{
     const a=q.docs.map(d=>d.data()).sort((x,y)=>x.t-y.t).slice(-60),m=$("#msgs");m.textContent="";
@@ -393,7 +399,7 @@ function pick(r,c){
   if(sel.r===r&&sel.c===c)dir=dir==="A"?"D":"A";else{sel={r,c};fixDir()}
   after();focusKb();
 }
-function after(){$("#zoom").hidden=true;render();setPresence()}
+function after(){$("#zoom").hidden=true;render();zoomFollow();setPresence()}
 function render(){
   if(!puz||!started)return;
   const cur=word(sel.r,sel.c,dir),inW=new Set(cur.map(x=>x.join(",")));
@@ -769,7 +775,7 @@ function drawList(n){
 }
 function setView(v){
   $("#lv").hidden=!v;$("#grid").hidden=v;$("#game").classList.toggle("list",v);$("#view").textContent=v?"Grid":"List";
-  ls("xw-view",v?"1":"");lastCur="";render();if(!v)dispatchEvent(new Event("resize"));
+  ls("xw-view",v?"1":"");lastCur="";render();if(!v){dispatchEvent(new Event("resize"));zoomFollow()}
 }
 $("#view").onclick=()=>setView($("#lv").hidden);
 const wide=matchMedia("(min-width:700px)"),openClues=()=>{if(wide.matches)$("#game>details").open=true};openClues();wide.addEventListener("change",openClues);
@@ -794,6 +800,20 @@ function fitClue(){
 }
 $("#clueText").onclick=()=>{if(!document.body.classList.contains("big"))return;$("#zoom").textContent=$("#clueText").textContent;$("#zoom").hidden=!$("#zoom").hidden};
 $("#zoom").onclick=()=>{$("#zoom").hidden=true};
+/* per-device zoomed grid that follows the selected square */
+const gw=document.createElement("div");gw.id="gw";$("#grid").before(gw);gw.append($("#grid"));
+function zoomFollow(){
+  const g=$("#grid");if(!started||g.hidden)return;
+  g.style.setProperty("--cs",g.clientWidth/puz.w+"px");
+  const on=document.body.classList.contains("zoom");
+  gw.style.aspectRatio=on?puz.w+"/"+puz.h:"";
+  if(!on)return;
+  const e=els[sel.r*puz.w+sel.c];
+  gw.scrollTo({left:e.offsetLeft-(gw.clientWidth-e.offsetWidth)/2,top:e.offsetTop-(gw.clientHeight-e.offsetHeight)/2,behavior:"smooth"});
+}
+function setZoom(v){document.body.classList.toggle("zoom",v);$("#zg").checked=v;ls("xw-zoom",v?"1":"");zoomFollow()}
+$("#zg").onchange=e=>setZoom(e.target.checked);
+setZoom(!!ls("xw-zoom"));
 </script>
 </body>
 </html>
