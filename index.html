@@ -69,7 +69,7 @@ h1{text-align:center;letter-spacing:-.01em}
 #keys button{flex:1;max-width:58px;height:44px;padding:0;background:var(--card);color:var(--fg);box-shadow:0 1px 2px #0004;touch-action:manipulation}
 .touch main{padding-bottom:260px}.touch .fab{bottom:246px}.touch #chat{bottom:302px}
 .touch #grid{max-width:min(560px,max(290px,calc(100dvh - 330px)))}
-@media (min-width:900px){main{max-width:1060px}#home{max-width:600px;margin:auto}
+@media (min-width:700px){main{max-width:1060px}#home{max-width:600px;margin:auto}
 #game{display:grid;grid-template-columns:minmax(0,580px) minmax(0,1fr);column-gap:22px;align-content:start;align-items:start}#game>*{grid-column:1}
 #game>details{grid-column:2;grid-row:1/span 9;position:sticky;top:10px;max-height:85vh;overflow:auto;margin:0}
 #game.list{grid-template-columns:minmax(0,1fr)}#game.list>details{display:none}}
@@ -98,7 +98,7 @@ input[type=text],select,input[type=date]{border-radius:6px}
 #grid,.bx{--card:#fdf8ec;--line:#b8b1a2;--ink:#121212;--word:#a7d8ff;--sel:#ffda00;--fg:#121212;color:#121212}
 html,body{overflow-x:hidden;overscroll-behavior:none}
 .touch #pencil{display:none}
-@media (max-width:899px){.touch #game>details{display:none}}
+@media (max-width:699px){.touch #game>details{display:none}}
 body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulation}
 .touch #game>.row:first-child>div:first-child{display:none}
 .touch.playing h1{display:none}
@@ -125,6 +125,8 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
 #wrap h2{font:800 46px/1.15 "Playfair Display",Georgia,serif;margin:0 0 14px}#wrap p{font-size:21px;margin:0 0 30px}#wrap small{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom,0px));opacity:.8}#wrap button{background:#fff;color:#111}
 .cell.ref{background:#dfcdf7}.cl .ref,.lr.ref{background:color-mix(in srgb,#9b6ee8 30%,transparent)}
 .cell.circ::after{content:"";position:absolute;inset:1px;border:1px solid #555;border-radius:50%;pointer-events:none}.cell.shade:not(.sel):not(.word){background:#d8d3c6}
+@media (min-width:700px){#game{grid-template-columns:minmax(0,1.6fr) minmax(220px,1fr);column-gap:14px}#game>details .cl{grid-template-columns:1fr}
+.touch.playing main{padding:4px 12px 0}.touch #game>details{max-height:calc(100dvh - 300px)}}
 </style>
 </head>
 <body>
@@ -377,7 +379,7 @@ function start(){
   $("#cf").onsubmit=e=>{e.preventDefault();const text=$("#ci").value.trim();if(!text)return;$("#ci").value="";
     db.doc(`games/${code}/chat/${Date.now()}_${myId}`).set({n:$("#name").value.trim(),k:myColor,t:Date.now(),text}).catch(()=>{})};
 }
-let curRefs=[];
+let curRefs=[],pcl=new Map();
 function refsOf(w){
   const n=nums.get(w[0][0]+","+w[0][1]),text=(dir==="A"?mA:mD)[n]||"",out=[];
   for(const m of text.matchAll(/((?:\d+\s*-?\s*(?:,\s*(?:and\s+)?|and\s+|&\s*|or\s+)?)+)(Across|Down)/gi)){
@@ -386,7 +388,7 @@ function refsOf(w){
   }
   return out;
 }
-function setPresence(){if(nr&&puz)nr.presence({n:$("#name").value||"Player",k:myColor,r:sel.r,c:sel.c}).catch(()=>{})}
+function setPresence(){if(nr&&puz)nr.presence({n:$("#name").value||"Player",k:myColor,r:sel.r,c:sel.c,d:dir}).catch(()=>{})}
 function pick(r,c){
   if(sel.r===r&&sel.c===c)dir=dir==="A"?"D":"A";else{sel={r,c};fixDir()}
   after();focusKb();
@@ -398,7 +400,12 @@ function render(){
   curRefs=refsOf(cur);
   const rf=new Set(curRefs.flatMap(key=>{const p=rev.get(+key.slice(1));return word(p[0],p[1],key[0]).map(x=>x.join(","))}));
   const pm=new Map();
-  peers.forEach(p=>{const q=p.presence||{};if(typeof q.r==="number")pm.set(q.r+","+q.c,PAL[(+q.k||0)%8])});
+  const pw=new Map();pcl=new Map();
+  peers.forEach(p=>{
+    const q=p.presence||{};if(typeof q.r!=="number"||bl(q.r,q.c))return;
+    const col=PAL[(+q.k||0)%8],d=q.d==="D"?"D":"A",w=word(q.r,q.c,d);
+    pm.set(q.r+","+q.c,col);w.forEach(x=>pw.set(x.join(","),col));pcl.set(d+nums.get(w[0].join(",")),col);
+  });
   for(let r=0;r<puz.h;r++)for(let c=0;c<puz.w;c++){
     if(bl(r,c))continue;
     const k=r+","+c,e=els[r*puz.w+c],v=cells.get(k),L=e.lastChild;
@@ -407,13 +414,13 @@ function render(){
     
     const isSel=sel.r===r&&sel.c===c;
     e.classList.toggle("sel",isSel);e.classList.toggle("word",!isSel&&inW.has(k));e.classList.toggle("ref",!isSel&&!inW.has(k)&&rf.has(k));e.classList.toggle("bad",bd);
-    const pc=pm.get(k)||(isSel?PAL[myColor]:"");e.style.boxShadow=pc?`inset 0 0 0 3px ${pc}`:"";
+    const pc=pm.get(k)||(isSel?PAL[myColor]:"");e.style.boxShadow=[pc?`inset 0 0 0 3px ${pc}`:"",pw.has(k)?`inset 0 0 0 99px ${pw.get(k)}38`:""].filter(Boolean).join(",");
   }
   const st=cur[0],n=nums.get(st[0]+","+st[1]);
   $("#clueText").textContent=n+(dir==="A"?" Across: ":" Down: ")+((dir==="A"?mA:mD)[n]||"");
   for(const k in clEl){
     const d=k[0],m=+k.slice(1),p=rev.get(m);if(!p)continue;
-    clEl[k].classList.toggle("cur",d===dir&&m===n);clEl[k].classList.toggle("ref",curRefs.includes(k));
+    clEl[k].classList.toggle("cur",d===dir&&m===n);clEl[k].classList.toggle("ref",curRefs.includes(k));clEl[k].style.boxShadow=pcl.has(k)?`inset 4px 0 0 ${pcl.get(k)}`:"";
     clEl[k].classList.toggle("done",word(p[0],p[1],d).every(x=>!empty(x[0],x[1])));
   }
   drawList(n);
@@ -755,7 +762,9 @@ function buildList(){
 function drawList(n){
   if($("#lv").hidden)return;
   for(const k in lvB){const o=lvB[k],cur=k===dir+n;o.row.classList.toggle("cur",cur);o.row.classList.toggle("ref",curRefs.includes(k));
-    o.spans.forEach(([b,r,c])=>{const l=els[r*puz.w+c].lastChild;b.textContent=l.textContent;b.style.cssText=l.style.cssText;b.className=cur&&r===sel.r&&c===sel.c?"sel":""})}
+    const col=pcl.get(k);o.row.style.boxShadow=col?`inset 5px 0 0 ${col}, inset 0 0 0 99px ${col}26`:"";
+    o.spans.forEach(([b,r,c])=>{const l=els[r*puz.w+c].lastChild;b.textContent=l.textContent;b.style.cssText=l.style.cssText;b.className=cur&&r===sel.r&&c===sel.c?"sel":"";
+      if(col&&peers.some(p=>{const q=p.presence||{};return q.r===r&&q.c===c&&(q.d==="D"?"D":"A")===k[0]}))b.style.boxShadow=`inset 0 0 0 3px ${col}`})}
   if(lastCur!==dir+n){lastCur=dir+n;if(lvB[lastCur])lvB[lastCur].row.scrollIntoView({block:"nearest",behavior:"smooth"})}
 }
 function setView(v){
@@ -763,7 +772,7 @@ function setView(v){
   ls("xw-view",v?"1":"");lastCur="";render();if(!v)dispatchEvent(new Event("resize"));
 }
 $("#view").onclick=()=>setView($("#lv").hidden);
-if(matchMedia("(min-width:900px)").matches)$("#game>details").open=true;
+const wide=matchMedia("(min-width:700px)"),openClues=()=>{if(wide.matches)$("#game>details").open=true};openClues();wide.addEventListener("change",openClues);
 if(TOUCH){
   document.body.classList.add("touch");
   const bar=$("#game>.row:first-child>.row");bar.prepend($("#timer"));bar.prepend($("#homeb"));bar.append($("#chatb"));$("#dock").hidden=false;$("#dock").prepend($("#clue"));
