@@ -51,8 +51,8 @@ details{margin-top:10px}summary{font-weight:600;cursor:pointer;padding:6px 0}
 #msgs{max-height:40vh;overflow:auto;font-size:14px;margin-bottom:6px}#cf{display:flex;gap:6px}#cf input{flex:1}
 select,input[type=date]{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);min-width:0}
 .row{position:relative}
-#menu{position:absolute;right:0;top:100%;margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 16px #0004;padding:6px;z-index:6;display:flex;flex-direction:column;gap:2px;min-width:170px}
-#menu button{background:none;color:var(--fg);text-align:left;font-weight:500;padding:9px 10px}#menu label{padding:9px 10px;font-size:15px}
+.pop{position:absolute;right:0;top:100%;margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 4px 16px #0004;padding:6px;z-index:6;display:flex;flex-direction:column;gap:2px;min-width:170px}
+.pop button{background:none;color:var(--fg);text-align:left;font-weight:500;padding:9px 10px}.pop label{padding:9px 10px;font-size:15px}
 .alt.on{background:var(--btn);color:var(--btnfg)}
 .cl .cur{background:var(--word);font-weight:600;border-radius:4px}.cl .done{color:var(--mute);text-decoration:line-through}
 h1{text-align:center;letter-spacing:-.01em}
@@ -61,7 +61,7 @@ h1{text-align:center;letter-spacing:-.01em}
 #clue{background:var(--word);border:0}#clueText{font-weight:600}
 #grid{border-radius:4px;box-shadow:0 2px 10px #0000001f}
 .sys{color:var(--mute);font-style:italic}
-#game.paused #timer::after{content:" · paused"}
+#timer{cursor:pointer;padding:6px 4px}#game.paused #timer{opacity:.55}#game.paused #timer::after{content:" ▶"}
 #lv h3{margin:14px 0 6px}.lr{background:var(--card);border-radius:10px;padding:8px 10px;margin:6px 0;cursor:pointer;scroll-margin:80px 0 260px}.lr.cur{background:var(--word)}
 .bx{display:flex;flex-wrap:wrap;margin-top:6px}.bx span{width:26px;height:30px;border:1px solid var(--line);background:var(--card);display:flex;align-items:center;justify-content:center;font-weight:600}.bx span.sel{background:var(--sel)}
 #dock{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));z-index:4}
@@ -125,7 +125,7 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
 #wrap h2{font:800 46px/1.15 "Playfair Display",Georgia,serif;margin:0 0 14px}#wrap p{font-size:21px;margin:0 0 30px}#wrap small{position:absolute;bottom:calc(30px + env(safe-area-inset-bottom,0px));opacity:.8}#wrap button{background:#fff;color:#111}
 .cell.ref{background:#dfcdf7}.cl .ref,.lr.ref{background:color-mix(in srgb,#9b6ee8 30%,transparent)}
 .cell.circ::after{content:"";position:absolute;inset:1px;border:1px solid #555;border-radius:50%;pointer-events:none}.cell.shade:not(.sel):not(.word){background:#d8d3c6}
-@media (min-width:700px){#game{grid-template-columns:minmax(0,1.6fr) minmax(220px,1fr);column-gap:14px}#game>details .cl{grid-template-columns:1fr}
+@media (min-width:700px){#game{grid-template-columns:minmax(0,1fr) clamp(180px,23vw,320px);column-gap:12px}#game>details .cl{font-size:13px}.big #game>details .cl{font-size:17px}#grid{max-width:640px}#game>details .cl{grid-template-columns:1fr}
 .touch.playing main{padding:4px 12px 0}.touch #game>details{max-height:calc(100dvh - 300px)}}
 #gw{position:relative}
 .zoom #gw:has(#grid:not([hidden])){width:min(100%,560px);margin:2px auto;overflow:auto;overscroll-behavior:contain}
@@ -174,13 +174,17 @@ body.touch.playing{position:fixed;inset:0;overflow:hidden;touch-action:manipulat
 <section id="game" hidden>
   <div class="row" style="justify-content:space-between">
     <div><b id="title"></b><div class="mute">Code <b id="code"></b> · <span id="timer"></span></div></div>
-    <div class="row"><button class="alt" id="homeb" aria-label="Home">⌂</button><button class="alt" id="copy">Share</button><button class="alt" id="pause" aria-label="Pause timer">⏸</button><button class="alt" id="view">List</button><button class="alt" id="tools">Tools ▾</button>
-      <div id="menu" hidden>
+    <div class="row"><button class="alt" id="homeb" aria-label="Home">⌂</button><button class="alt" id="copy">Share</button><button class="alt" id="tools">Hints ▾</button><button class="alt" id="disp">Display ▾</button>
+      <div id="menu" class="pop" hidden>
         <button data-a="cl">Check letter</button><button data-a="cw">Check word</button><button data-a="cp">Check puzzle</button>
         <button data-a="rl">Reveal letter</button><button data-a="rw">Reveal word</button><button data-a="rp">Reveal puzzle</button>
         <label><input type="checkbox" id="auto"> Autocheck</label>
+      </div>
+      <div id="dmenu" class="pop" hidden>
+        <button id="view">List view</button>
         <label><input type="checkbox" id="big"> Bigger text</label>
         <label><input type="checkbox" id="zg"> Zoom grid</label>
+        <label><input type="checkbox" id="oth" checked> Show others’ highlights</label>
       </div></div>
   </div>
   <div class="chips" id="chips"></div>
@@ -323,7 +327,7 @@ async function join(c){
   code=c;location.hash=c;msg("Looking for game "+c+"…");
   await ready;if(!db){msg("");return}
   const t=setTimeout(()=>{if(!puz)msg("Couldn’t find game "+c+". Check the code?")},10000);
-  db.doc("games/"+c).onSnapshot(s=>{if(s.exists&&!puz){clearTimeout(t);puz=s.data();start()}else if(s.exists){const d=s.data();Object.assign(puz,{paused:d.paused||0,off:d.off||0,seen:d.seen,time:d.time||puz.time,auto:d.auto||puz.auto});showPause();if(started)shared()}},()=>msg("Couldn’t load that game."));
+  db.doc("games/"+c).onSnapshot(s=>{if(s.exists&&!puz){clearTimeout(t);puz=s.data();start()}else if(s.exists){const d=s.data();Object.assign(puz,{paused:d.paused||0,off:d.off||0,seen:d.seen,begun:d.begun||puz.begun,time:d.time||puz.time,auto:d.auto||puz.auto});showPause();if(started)shared()}},()=>msg("Couldn’t load that game."));
 }
 
 /* ---------- game ---------- */
@@ -408,7 +412,7 @@ function render(){
   const pm=new Map();
   const pw=new Map();pcl=new Map();
   peers.forEach(p=>{
-    const q=p.presence||{};if(typeof q.r!=="number"||bl(q.r,q.c))return;
+    const q=p.presence||{};if(!$("#oth").checked||typeof q.r!=="number"||bl(q.r,q.c))return;
     const col=PAL[(+q.k||0)%8],d=q.d==="D"?"D":"A",w=word(q.r,q.c,d);
     pm.set(q.r+","+q.c,col);w.forEach(x=>pw.set(x.join(","),col));pcl.set(d+nums.get(w[0].join(",")),col);
   });
@@ -444,6 +448,7 @@ function render(){
 }
 function put(v,p){
   if(puz.time)return;
+  if(v&&puz.wait&&!puz.begun){puz.begun=Date.now();puz.off=0;patch({begun:puz.begun,off:0})}
   if(puz.paused)togglePause();
   const k=sel.r+","+sel.c;cells.set(k,{v,by:myColor,u:pid(),p:p?1:0});wrong.delete(k);
   db.doc(`games/${code}/cells/${sel.r}_${sel.c}`).set({r:sel.r,c:sel.c,v,by:myColor,u:pid(),p:p?1:0}).catch(()=>{$("#gmsg").textContent="Couldn’t save that letter. Check your connection."});
@@ -486,7 +491,7 @@ function arrow(dr,dc){
   if(r>=0&&c>=0&&r<puz.h&&c<puz.w){sel={r,c};after()}
 }
 let cheered=false,warned=false;
-const elapsed=()=>(puz.paused||Date.now())-puz.made-(puz.off||0);
+const elapsed=()=>{const t0=puz.wait?puz.begun:puz.made;return t0?(puz.paused||Date.now())-t0-(puz.off||0):0};
 const fmt=ms=>{const t=Math.max(0,Math.floor(ms/1000));return Math.floor(t/60)+":"+String(t%60).padStart(2,"0")};
 const patch=p=>setDoc(doc(fs,"games/"+code),p,{merge:true}).catch(()=>{});
 function solved(){
@@ -515,7 +520,7 @@ async function beat(){
   if(document.visibilityState!=="visible")return;
   try{
     const d=(await getDocFromServer(doc(fs,"games/"+code))).data(),now=Date.now(),p={seen:now};
-    if(d.seen&&now-d.seen>60000&&!d.paused&&!d.time)p.off=(d.off||0)+now-d.seen;
+    if(d.seen&&now-d.seen>60000&&!d.paused&&!d.time&&(!d.wait||d.begun))p.off=(d.off||0)+now-d.seen;
     Object.assign(puz,p);await patch(p);
   }catch(e){}
 }
@@ -567,7 +572,12 @@ $("#menu").onclick=e=>{
   $("#menu").hidden=true;
 };
 $("#auto").checked=auto;$("#auto").onchange=e=>{auto=e.target.checked;ls("xw-auto",auto?"1":"0");render()};
-document.addEventListener("click",e=>{if(!e.target.closest("#menu,#tools"))$("#menu").hidden=true});
+document.addEventListener("click",e=>{
+  if(!e.target.closest("#menu,#tools"))$("#menu").hidden=true;
+  if(!e.target.closest("#dmenu,#disp"))$("#dmenu").hidden=true;
+});
+$("#disp").onclick=()=>{$("#dmenu").hidden=!$("#dmenu").hidden};
+$("#oth").checked=ls("xw-others")!=="0";$("#oth").onchange=e=>{ls("xw-others",e.target.checked?"1":"0");render()};
 let games=[],listening=false;const filled=new Set();
 const hs=p=>{let h=0;for(const ch of JSON.stringify([p.g,p.A.map(x=>x.t)]))h=(h*31+ch.charCodeAt(0))|0;return h};
 function tally(list){const w={};list.forEach(v=>{if(!v.v)return;const id=v.u||(profiles.find(p=>p.k===v.by)||{}).id;if(id)w[id]=(w[id]||0)+1});return w}
@@ -726,7 +736,7 @@ async function newGame(p){
   const h=hs(p),old=games.find(x=>hs(x)===h);
   if(old&&!confirm("You’ve already played this puzzle"+(old.time?" (solved in "+fmt(old.time)+")":"")+". OK starts it fresh. Cancel opens the old game.")){join(old.code);return}
   const L="ABCDEFGHJKLMNPQRSTUVWXYZ";let c="";for(let i=0;i<5;i++)c+=L[Math.floor(Math.random()*L.length)];
-  await db.doc("games/"+c).set({...p,made:Date.now()});join(c);
+  await db.doc("games/"+c).set({...p,made:Date.now(),wait:1});join(c);
 }
 $("#fetch").onclick=async()=>{
   const b=$("#fetch");b.disabled=true;msg("Fetching puzzle…");
@@ -745,13 +755,13 @@ $("#fetch").onclick=async()=>{
 /* ---------- pause, list view, on-screen keyboard ---------- */
 const TOUCH=matchMedia("(pointer:coarse)").matches,lvB={};let lastCur="";
 function focusKb(){if(!TOUCH)$("#kb").focus({preventScroll:true})}
-function showPause(){$("#game").classList.toggle("paused",!!puz.paused);$("#pause").textContent=puz.paused?"▶":"⏸"}
+function showPause(){$("#game").classList.toggle("paused",!!puz.paused);$("#timer").title=puz.paused?"Tap to resume":"Tap to pause"}
 function togglePause(){
-  if(puz.time)return;
+  if(puz.time||(puz.wait&&!puz.begun))return;
   const p=puz.paused?{paused:0,off:(puz.off||0)+Date.now()-puz.paused}:{paused:Date.now(),off:puz.off||0};
   Object.assign(puz,p);patch(p);showPause();
 }
-$("#pause").onclick=togglePause;
+$("#timer").onclick=togglePause;
 function buildList(){
   [["A","Across",puz.A],["D","Down",puz.D]].forEach(([d,name,arr])=>{
     const h=document.createElement("h3");h.textContent=name;$("#lv").append(h);
@@ -774,10 +784,10 @@ function drawList(n){
   if(lastCur!==dir+n){lastCur=dir+n;if(lvB[lastCur])lvB[lastCur].row.scrollIntoView({block:"nearest",behavior:"smooth"})}
 }
 function setView(v){
-  $("#lv").hidden=!v;$("#grid").hidden=v;$("#game").classList.toggle("list",v);$("#view").textContent=v?"Grid":"List";
+  $("#lv").hidden=!v;$("#grid").hidden=v;$("#game").classList.toggle("list",v);$("#view").textContent=v?"Grid view":"List view";
   ls("xw-view",v?"1":"");lastCur="";render();if(!v){dispatchEvent(new Event("resize"));zoomFollow()}
 }
-$("#view").onclick=()=>setView($("#lv").hidden);
+$("#view").onclick=()=>{$("#dmenu").hidden=true;setView($("#lv").hidden)};
 const wide=matchMedia("(min-width:700px)"),openClues=()=>{if(wide.matches)$("#game>details").open=true};openClues();wide.addEventListener("change",openClues);
 if(TOUCH){
   document.body.classList.add("touch");
